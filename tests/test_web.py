@@ -43,6 +43,69 @@ def client_for(root: Path) -> tuple[LocalAsgiClient, dict[str, str]]:
     return LocalAsgiClient(app), {"x-scratchpad-token": app.state.scratchpad_token}
 
 
+def test_web_bootstrap_preserves_an_already_current_legacy_checkout(tmp_path: Path) -> None:
+    readme = tmp_path / "README.md"
+    original = (
+        b"# Existing project\n\nOwner bytes.  \n\n"
+        b"<!-- SCRATCHPAD_INDEX_START -->\n\n"
+        b"_No notes captured yet._\n\n"
+        b"<!-- SCRATCHPAD_INDEX_END -->\n"
+    )
+    readme.write_bytes(original)
+
+    client, _headers = client_for(tmp_path)
+
+    assert readme.read_bytes() == original
+    assert not (tmp_path / "scratchpad.toml").exists()
+    assert client.get("/api/v1/config").text == ""
+    assert client.get("/api/v1/settings").json()["projections"] == [
+        {
+            "id": "legacy-readme",
+            "target": "README.md",
+            "style": "full",
+            "title": "Index",
+            "kinds": [],
+            "tags": [],
+        }
+    ]
+    assert client.get("/api/v1/maintenance/doctor").json() == {
+        "ok": True,
+        "diagnostics": [],
+    }
+
+
+def test_web_bootstrap_initializes_a_selected_markerless_readme_without_config(
+    tmp_path: Path,
+) -> None:
+    readme = tmp_path / "README.md"
+    original = b"# Existing project\r\n\r\nOwner suffix with spaces.  \r\n\r\n\r\n"
+    readme.write_bytes(original)
+
+    client, _headers = client_for(tmp_path)
+
+    updated = readme.read_bytes()
+    assert updated.startswith(original)
+    assert updated.count(b"<!-- SCRATCHPAD_INDEX_START -->") == 1
+    assert updated.count(b"<!-- SCRATCHPAD_INDEX_END -->") == 1
+    assert not (tmp_path / "scratchpad.toml").exists()
+    assert client.get("/api/v1/settings").json()["projections"][0]["id"] == "legacy-readme"
+    assert client.get("/api/v1/maintenance/doctor").json() == {
+        "ok": True,
+        "diagnostics": [],
+    }
+
+
+def test_web_bootstrap_initializes_an_intentionally_selected_empty_root(tmp_path: Path) -> None:
+    client, _headers = client_for(tmp_path)
+
+    assert (tmp_path / "scratchpad.toml").is_file()
+    assert (tmp_path / "INDEX.md").is_file()
+    assert client.get("/api/v1/maintenance/doctor").json() == {
+        "ok": True,
+        "diagnostics": [],
+    }
+
+
 def test_web_shell_and_maintained_modules_are_served_from_the_package(tmp_path: Path) -> None:
     client, _headers = client_for(tmp_path)
     response = client.get("/")

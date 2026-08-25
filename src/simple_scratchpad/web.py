@@ -45,12 +45,8 @@ def _artifact_json(item) -> dict[str, Any]:
 
 def create_web_app(root: str | Path) -> Starlette:
     application = ScratchpadApplication(root)
-    if application.config.path.exists():
+    if application.config.path.exists() or application.repository.readme.exists():
         application.repository.initialize()
-    elif application.repository.readme.exists():
-        application.repository.initialize()
-        application.config.initialize("legacy")
-        application.reindex()
     else:
         application.initialize(preset="personal")
     promotions = PromotionService(application)
@@ -86,7 +82,7 @@ def create_web_app(root: str | Path) -> Starlette:
                     "kinds": [kind.value for kind in item.kinds],
                     "tags": list(item.tags),
                 }
-                for item in config.projections
+                for item in application.repository.projection_manager.specs()
             ],
         }
 
