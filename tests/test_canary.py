@@ -15,6 +15,26 @@ def test_canary_report_records_runtime_inventory_and_controlled_tools(
     tmp_path: Path, monkeypatch
 ):
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    original_write_text = Path.write_text
+
+    def windows_default_write_text(
+        path: Path,
+        data: str,
+        encoding: str | None = None,
+        errors: str | None = None,
+        newline: str | None = None,
+    ) -> int:
+        if path.name == "SHA256SUMS" and newline is None:
+            newline = "\r\n"
+        return original_write_text(
+            path,
+            data,
+            encoding=encoding,
+            errors=errors,
+            newline=newline,
+        )
+
+    monkeypatch.setattr(Path, "write_text", windows_default_write_text)
     output = tmp_path / "canary"
     assert canary.main(["--output", str(output)]) == 0
     report = json.loads((output / "canary-report.json").read_text(encoding="utf-8"))
@@ -25,3 +45,6 @@ def test_canary_report_records_runtime_inventory_and_controlled_tools(
     assert set(report["fake_tools"]["resolved"]) == {"gh", "canary-editor"}
     assert "authority" not in report
     assert "note" not in report
+    checksum_manifest = (output / "SHA256SUMS").read_bytes()
+    assert b"\r\n" not in checksum_manifest
+    assert checksum_manifest.endswith(b"\n")

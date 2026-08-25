@@ -717,6 +717,7 @@ def main(argv: list[str] | None = None) -> int:
             f"{digest(log_path.read_bytes())}  {log_path.name}\n"
             f"{digest(screenshot.read_bytes())}  {screenshot.name}\n",
             encoding="utf-8",
+            newline="\n",
         )
     print(f"Canary passed; artifacts: {output}")
     return 0
