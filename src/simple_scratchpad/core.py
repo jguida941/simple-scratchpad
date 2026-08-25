@@ -175,19 +175,6 @@ def validate_index_markers(readme: str) -> tuple[int | None, int | None]:
     return start, end
 
 
-def replace_index(readme: str, body: str) -> str:
-    start, end = validate_index_markers(readme)
-    if start is None or end is None:
-        if not readme or readme.endswith("\n\n"):
-            separator = ""
-        elif readme.endswith("\n"):
-            separator = "\n"
-        else:
-            separator = "\n\n"
-        return f"{readme}{separator}## Index\n\n{INDEX_START}\n\n{body.rstrip()}\n\n{INDEX_END}\n"
-    return f"{readme[:start]}{INDEX_START}\n\n{body.rstrip()}\n\n{INDEX_END}{readme[end + len(INDEX_END):]}"
-
-
 def readme_outside_index(readme: str) -> tuple[str, str]:
     start, end = validate_index_markers(readme)
     if start is None or end is None:
