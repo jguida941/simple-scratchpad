@@ -24,7 +24,7 @@ same storage, search, editing, trash, configuration, and publication rules.
 
 ## Quick start
 
-Python 3.10–3.14 is required. The bootstrap creates and reuses a local `.venv`; it never installs
+Python 3.10 through 3.14 is required. The bootstrap creates and reuses a local `.venv`; it never installs
 globally.
 
 ```console
