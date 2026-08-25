@@ -250,7 +250,7 @@ QToolBar {{
     background: {theme.surface};
     border: 0;
     border-bottom: 1px solid {theme.border};
-    spacing: 1px;
+    spacing: 0;
     padding: {HALF_GRID}px {HALF_GRID}px;
 }}
 QToolBar QWidget {{
@@ -263,7 +263,7 @@ QToolBar QToolButton {{
     font-size: {meta}px;
     min-height: {action_control_height}px;
     max-height: {action_control_height}px;
-    padding: 0 4px;
+    padding: 0 2px;
 }}
 QToolBar QToolButton:hover {{
     background: {theme.list_hover};

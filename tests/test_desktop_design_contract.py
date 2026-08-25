@@ -154,6 +154,48 @@ def test_scratchpad_rejects_the_dock_heavy_editor_screenshot_layout(qtbot, tmp_p
 
 
 @pytest.mark.gui
+def test_toolbar_remains_complete_with_wider_platform_font_metrics(
+    qtbot, qapp, tmp_path
+) -> None:
+    """Compact chrome absorbs modest host font-metric differences at 1040px."""
+
+    baseline_font = qapp.font()
+    wider_font = QtGui.QFont(baseline_font)
+    wider_font.setLetterSpacing(QtGui.QFont.PercentageSpacing, 110)
+    qapp.setFont(wider_font)
+    try:
+        workspace = tmp_path / "toolbar-font-control"
+        workspace.mkdir()
+        repository = ScratchpadRepository(workspace)
+        repository.initialize("Toolbar font control")
+        repository.create(CreateNoteRequest("ideas", "Readable editor", "Body"))
+        window = MainWindow(repository)
+        qtbot.addWidget(window)
+        window.resize(1040, 680)
+        window.show()
+        qtbot.waitExposed(window)
+
+        toolbar = window.findChild(QtWidgets.QToolBar, "primaryToolbar")
+        assert toolbar is not None
+        extension = toolbar.findChild(QtWidgets.QToolButton, "qt_toolbar_ext_button")
+        assert extension is None or not extension.isVisible()
+        buttons = [
+            button
+            for button in toolbar.findChildren(QtWidgets.QToolButton)
+            if button.defaultAction() is not None
+            and button.defaultAction().objectName().endswith("Action")
+        ]
+        assert len(buttons) == 15
+        assert all(
+            button.isVisible()
+            and button.geometry().right() <= toolbar.contentsRect().right()
+            for button in buttons
+        )
+    finally:
+        qapp.setFont(baseline_font)
+
+
+@pytest.mark.gui
 @pytest.mark.parametrize("preference,theme", [("light", PAPER), ("dark", MIDNIGHT)])
 def test_document_boundaries_and_popup_surfaces_remain_visible_at_rest(
     qtbot, qapp, tmp_path, preference, theme
