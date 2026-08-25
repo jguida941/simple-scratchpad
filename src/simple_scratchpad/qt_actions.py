@@ -9,6 +9,24 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from .desktop_design import TOOLBAR_CONTROL_HEIGHT, TOOLBAR_HEIGHT
 
 
+class _CompactToolbarButton(QtWidgets.QToolButton):
+    """Size a text-only toolbar button from its actual label metrics."""
+
+    _HORIZONTAL_CHROME = 8
+    _MINIMUM_WIDTH = 36
+
+    def sizeHint(self) -> QtCore.QSize:  # noqa: N802 - Qt virtual name
+        native = super().sizeHint()
+        label_width = self.fontMetrics().horizontalAdvance(self.text())
+        return QtCore.QSize(
+            max(self._MINIMUM_WIDTH, label_width + self._HORIZONTAL_CHROME),
+            native.height(),
+        )
+
+    def minimumSizeHint(self) -> QtCore.QSize:  # noqa: N802 - Qt virtual name
+        return self.sizeHint()
+
+
 class DesktopCommands:
     """Build each command once, then project it into native Qt chrome."""
 
@@ -352,7 +370,7 @@ class DesktopCommands:
             """Project one shared QAction with a toolbar-sized label."""
 
             action = self.actions[identity]
-            button = QtWidgets.QToolButton(toolbar)
+            button = _CompactToolbarButton(toolbar)
             button.setObjectName(f"toolbar{identity[0].upper()}{identity[1:]}Button")
             button.setDefaultAction(action)
             button.setText(label)

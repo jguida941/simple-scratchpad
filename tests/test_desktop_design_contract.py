@@ -186,6 +186,11 @@ def test_toolbar_remains_complete_with_wider_platform_font_metrics(
             and button.defaultAction().objectName().endswith("Action")
         ]
         assert len(buttons) == 15
+        assert max(
+            button.sizeHint().width()
+            - button.fontMetrics().horizontalAdvance(button.text())
+            for button in buttons
+        ) <= 10
         assert all(
             button.isVisible()
             and button.geometry().right() <= toolbar.contentsRect().right()

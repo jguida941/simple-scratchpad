@@ -115,10 +115,26 @@ def test_ci_declared_gates_bootstrap_their_tools():
     web_job = workflow.split("  web-source:", 1)[1].split("  package:", 1)[0]
     package_job = workflow.split("  package:", 1)[1].split("  repository-boot-canary:", 1)[0]
 
-    assert "actions/setup-node@v4" in web_job
+    assert "actions/setup-node@v7" in web_job
     assert "npm ci" in web_job
     assert "npm run check:web" in web_job
     assert 'python -m pip install -e ".[test]"' in package_job
+
+
+def test_ci_github_actions_use_node_24_generations():
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    pins = re.findall(
+        r"uses: actions/(checkout|setup-python|setup-node|upload-artifact)@v(\d+)",
+        workflow,
+    )
+
+    assert {name for name, _major in pins} == {
+        "checkout",
+        "setup-python",
+        "setup-node",
+        "upload-artifact",
+    }
+    assert all(int(major) >= 7 for _name, major in pins)
 
 
 def test_ci_runs_native_cli_and_canary_gates_on_all_supported_host_families():
