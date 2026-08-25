@@ -22,8 +22,9 @@ python run.py web --root /path/to/scratchpad --port 8765
 python run.py cli --root /path/to/scratchpad list
 ```
 
-The web command prints a loopback URL containing a process-specific token. Keep that URL private;
-the server is intended only for the same device and rejects non-loopback clients.
+The web server binds to loopback and embeds a process-specific mutation token in the page it
+serves. Keep the local session private; the server is intended only for the same device and rejects
+non-loopback clients.
 
 ## Install without launching
 

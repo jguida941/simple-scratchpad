@@ -151,7 +151,8 @@ Launch the loopback-only web interface:
 python run.py web --root /path/to/scratchpad
 ```
 
-The printed tokenized URL opens a responsive list/editor workbench. Modes and their field schemas
+The loopback URL opens a responsive list/editor workbench. The page receives a per-process mutation
+token during bootstrap and sends it in a request header for changes. Modes and their field schemas
 come from the server/configuration response rather than a second hard-coded JavaScript vocabulary.
 Search is debounced, older requests are cancelled, and only the newest result is admitted. User
 content is rendered with DOM text nodes rather than inserted as HTML.
