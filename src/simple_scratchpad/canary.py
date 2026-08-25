@@ -33,6 +33,49 @@ def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _receipt_path_spellings(path: Path) -> tuple[str, ...]:
+    return tuple(sorted({str(path), str(path.resolve())}, key=len, reverse=True))
+
+
+def _sanitize_receipt_text(value: str, *, root: Path, base: Path) -> str:
+    sanitized = value
+    for spelling in _receipt_path_spellings(root):
+        sanitized = sanitized.replace(spelling, "<SCRATCHPAD>")
+    for spelling in _receipt_path_spellings(base):
+        sanitized = sanitized.replace(spelling, "<CANARY>")
+    return sanitized
+
+
+def _command_receipt(
+    arguments: list[str],
+    result: subprocess.CompletedProcess[str],
+    *,
+    root: Path,
+    base: Path,
+) -> dict[str, object]:
+    """Build one path-sanitized command receipt for persistent artifacts."""
+
+    sanitized_arguments = [
+        _sanitize_receipt_text(argument, root=root, base=base)
+        for argument in arguments
+    ]
+    sanitized_out = _sanitize_receipt_text(result.stdout, root=root, base=base)
+    sanitized_err = _sanitize_receipt_text(result.stderr, root=root, base=base)
+    return {
+        "command": [
+            "scratchpad",
+            "--root",
+            "<SCRATCHPAD>",
+            *sanitized_arguments,
+        ],
+        "exit_code": result.returncode,
+        "stdout_sha256": digest(sanitized_out.encode()),
+        "stderr_sha256": digest(sanitized_err.encode()),
+        "stdout": sanitized_out,
+        "stderr": sanitized_err,
+    }
+
+
 def _command_inventory() -> tuple[tuple[str, ...], ...]:
     """Derive public command leaves from the live recursive argparse tree."""
 
@@ -379,22 +422,22 @@ def main(argv: list[str] | None = None) -> int:
             if stdin is not None:
                 options["stdin"] = stdin
             result = subprocess.run(command, **options)
-            sanitized_out = result.stdout.replace(str(root), "<SCRATCHPAD>")
-            sanitized_err = result.stderr.replace(str(root), "<SCRATCHPAD>")
-            records.append(
-                {
-                    "command": ["scratchpad", "--root", "<SCRATCHPAD>", *arguments],
-                    "exit_code": result.returncode,
-                    "stdout_sha256": digest(sanitized_out.encode()),
-                    "stderr_sha256": digest(sanitized_err.encode()),
-                    "stdout": sanitized_out,
-                    "stderr": sanitized_err,
-                }
+
+            record = _command_receipt(
+                arguments,
+                result,
+                root=root,
+                base=base,
             )
+            records.append(record)
             if result.returncode != expected:
+                recorded_command = record["command"]
+                recorded_stderr = record["stderr"]
+                assert isinstance(recorded_command, list)
+                assert isinstance(recorded_stderr, str)
                 raise RuntimeError(
                     f"canary command failed ({result.returncode}): "
-                    f"{' '.join(arguments)}\n{result.stderr}"
+                    f"{' '.join(recorded_command[3:])}\n{recorded_stderr}"
                 )
             return result
 
@@ -544,6 +587,21 @@ def main(argv: list[str] | None = None) -> int:
         attachment = base / "synthetic-attachment.txt"
         attachment.write_text("synthetic attachment\n", encoding="utf-8")
         run(["attach", "research/local-first-notes.md", str(attachment)])
+        linked_attachment = base / "synthetic-linked-attachment.txt"
+        linked_attachment.write_text("synthetic linked attachment\n", encoding="utf-8")
+        run(
+            [
+                "attach",
+                "research/local-first-notes.md",
+                str(linked_attachment),
+                "--link",
+            ]
+        )
+        missing_attachment = base / "missing-attachment.txt"
+        run(
+            ["attach", "research/local-first-notes.md", str(missing_attachment)],
+            expected=1,
+        )
         run(["move", "research/local-first-notes.md", "ideas/"])
         assert_projection_safety()
         run(["reindex"])
