@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import os
 from pathlib import Path
 
@@ -27,23 +26,6 @@ from simple_scratchpad.gui import MainWindow
 from simple_scratchpad.models import GitHubDestination, PromotionFile, PromotionPlan
 from simple_scratchpad.qt_dialogs import CaptureDialog, SettingsDialog
 from simple_scratchpad.qt_help import HelpPage
-
-
-ROOT = Path(__file__).resolve().parents[1]
-CONTRACT_PATH = ROOT / "contracts" / "desktop-design.json"
-
-
-def _contract() -> dict[str, object]:
-    return json.loads(CONTRACT_PATH.read_text(encoding="utf-8"))
-
-
-def test_desktop_check_inventory_covers_every_required_aspect() -> None:
-    contract = _contract()
-    checks = contract["checks"]
-    ids = [item["id"] for item in checks]
-    assert len(ids) == len(set(ids))
-    assert set(contract["required_aspects"]) <= {item["aspect"] for item in checks}
-    assert {item["status"] for item in checks} == {"automated", "manual"}
 
 
 def _native_region_probe(window: QtWidgets.QMainWindow) -> tuple[bool, ...]:

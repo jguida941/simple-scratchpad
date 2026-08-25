@@ -41,9 +41,7 @@ assets are maintained source and are never hand-minified.
 
 ## Browser standards
 
-The browser interface requirements are documented in
-[Web workbench design](design/web-interface.md) and represented by
-`contracts/web-design.json`. The maintained source follows public guidance from
+The maintained browser source follows public guidance from
 [GitHub Primer](https://primer.style/product/ui-patterns/guidelines/),
 [Carbon](https://carbondesignsystem.com/components/UI-shell-left-panel/usage/),
 [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/), and

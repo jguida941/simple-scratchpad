@@ -86,8 +86,6 @@ the web workbench validates and backs up configuration changes.
 - [Prepare reviewed GitHub draft pull requests](docs/github-promotions.md)
 - [Troubleshoot and recover](docs/troubleshooting.md)
 - [Architecture, tests, CI, and release evidence](docs/development.md)
-- [Normative native-desktop design contract](docs/design/desktop-interface.md)
-- [Normative web-interface design contract](docs/design/web-interface.md)
 
 ## Data and safety model
 

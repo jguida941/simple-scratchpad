@@ -166,6 +166,6 @@ def test_ci_runs_native_cli_and_canary_gates_on_all_supported_host_families():
 
 
 def test_gui_dependent_test_modules_are_partitioned_with_their_dependencies():
-    for relative in ("tests/test_canary.py", "tests/test_desktop_design_contract.py"):
+    for relative in ("tests/test_canary.py", "tests/test_desktop_layout.py"):
         source = (ROOT / relative).read_text(encoding="utf-8")
         assert "pytestmark = pytest.mark.gui" in source
