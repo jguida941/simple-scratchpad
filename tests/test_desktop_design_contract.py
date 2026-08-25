@@ -86,7 +86,9 @@ def test_native_region_probe_accepts_a_valid_qt_control(qtbot) -> None:
 def test_scratchpad_rejects_the_dock_heavy_editor_screenshot_layout(qtbot, tmp_path) -> None:
     """The note is the default dominant surface, not one equal pane."""
 
-    repository = ScratchpadRepository(tmp_path)
+    workspace = tmp_path / "desktop-contract"
+    workspace.mkdir()
+    repository = ScratchpadRepository(workspace)
     repository.initialize("Desktop contract")
     repository.create(CreateNoteRequest("ideas", "Readable editor", "A full-height writing surface."))
     window = MainWindow(repository)

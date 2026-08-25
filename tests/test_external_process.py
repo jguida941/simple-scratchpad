@@ -36,13 +36,15 @@ def test_windows_batch_command_is_resolved_and_ampersand_argument_is_quoted() ->
         os_name="nt",
         which=which,
     )
+    resolved_tool = Path(resolutions["gh"]).resolve(strict=False)
+    resolved_comspec = Path(resolutions[environment["COMSPEC"]]).resolve(strict=False)
 
     assert prepared.batch is True
-    assert prepared.resolved_program == Path("/sandbox/tools/gh.cmd")
-    assert prepared.executable == "/sandbox/system/cmd.exe"
+    assert prepared.resolved_program == resolved_tool
+    assert prepared.executable == str(resolved_comspec)
     assert prepared.arguments == (
-        '"/sandbox/system/cmd.exe" /e:on /v:off /d /c '
-        '""/sandbox/tools/gh.cmd" "api" '
+        f'"{resolved_comspec}" /e:on /v:off /d /c '
+        f'""{resolved_tool}" "api" '
         '"user/repos?affiliation=owner&sort=updated""'
     )
 
@@ -63,10 +65,12 @@ def test_windows_batch_command_escapes_percent_and_embedded_quotes() -> None:
         os_name="nt",
         which=which,
     )
+    resolved_tool = Path("/tools/gh.cmd").resolve(strict=False)
+    resolved_comspec = Path(environment["COMSPEC"]).resolve(strict=False)
 
     assert prepared.arguments == (
-        '"/system/cmd.exe" /e:on /v:off /d /c '
-        '""/tools/gh.cmd" "api" '
+        f'"{resolved_comspec}" /e:on /v:off /d /c '
+        f'""{resolved_tool}" "api" '
         '"repos/owner/name/git/trees/feature%%cd:~,%2Fone""quoted""'
     )
 
@@ -119,7 +123,7 @@ def test_regular_external_command_uses_resolved_program_and_child_environment() 
     assert result.stdout == "ok"
     assert calls == [
         (
-            ("/controlled/bin/tool", "one&two"),
+            (str(Path("/controlled/bin/tool").resolve(strict=False)), "one&two"),
             {
                 "text": True,
                 "capture_output": True,
@@ -186,5 +190,5 @@ def test_resolve_program_uses_the_child_path() -> None:
         "tool",
         environment={"Path": "/child/path"},
         which=which,
-    ) == Path("/chosen/tool")
+    ) == Path("/chosen/tool").resolve(strict=False)
     assert observed == ["/child/path"]
