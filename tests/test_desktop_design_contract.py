@@ -65,6 +65,36 @@ def _native_region_probe(window: QtWidgets.QMainWindow) -> tuple[bool, ...]:
     )
 
 
+def _toolbar_diagnostics(
+    toolbar: QtWidgets.QToolBar, buttons: list[QtWidgets.QToolButton]
+) -> dict[str, object]:
+    """Keep hosted font and geometry failures actionable."""
+
+    font = toolbar.font()
+    search = toolbar.findChild(QtWidgets.QLineEdit, "toolbarSearchField")
+    return {
+        "font": {
+            "family": font.family(),
+            "pixel_size": font.pixelSize(),
+            "point_size": font.pointSizeF(),
+        },
+        "font_family_count": len(QtGui.QFontDatabase.families()),
+        "toolbar_width": toolbar.width(),
+        "content_right": toolbar.contentsRect().right(),
+        "search_width": search.width() if search is not None else None,
+        "buttons": [
+            {
+                "text": button.text(),
+                "text_width": button.fontMetrics().horizontalAdvance(button.text()),
+                "hint_width": button.sizeHint().width(),
+                "geometry": button.geometry().getRect(),
+                "visible": button.isVisible(),
+            }
+            for button in buttons
+        ],
+    }
+
+
 @pytest.mark.gui
 def test_native_region_probe_accepts_a_valid_qt_control(qtbot) -> None:
     """The probe recognizes the expected note-app splitter structure."""
@@ -146,11 +176,12 @@ def test_scratchpad_rejects_the_dock_heavy_editor_screenshot_layout(qtbot, tmp_p
     assert all(button.menu() is None for button in toolbar_buttons)
     assert toolbar.height() <= 44
     extension = toolbar.findChild(QtWidgets.QToolButton, "qt_toolbar_ext_button")
-    assert extension is None or not extension.isVisible()
+    diagnostics = _toolbar_diagnostics(toolbar, toolbar_buttons)
+    assert extension is None or not extension.isVisible(), diagnostics
     assert all(
         button.isVisible() and button.geometry().right() <= toolbar.contentsRect().right()
         for button in toolbar_buttons
-    )
+    ), diagnostics
 
 
 @pytest.mark.gui
@@ -178,24 +209,25 @@ def test_toolbar_remains_complete_with_wider_platform_font_metrics(
         toolbar = window.findChild(QtWidgets.QToolBar, "primaryToolbar")
         assert toolbar is not None
         extension = toolbar.findChild(QtWidgets.QToolButton, "qt_toolbar_ext_button")
-        assert extension is None or not extension.isVisible()
         buttons = [
             button
             for button in toolbar.findChildren(QtWidgets.QToolButton)
             if button.defaultAction() is not None
             and button.defaultAction().objectName().endswith("Action")
         ]
+        diagnostics = _toolbar_diagnostics(toolbar, buttons)
+        assert extension is None or not extension.isVisible(), diagnostics
         assert len(buttons) == 15
         assert max(
             button.sizeHint().width()
             - button.fontMetrics().horizontalAdvance(button.text())
             for button in buttons
-        ) <= 10
+        ) <= 10, diagnostics
         assert all(
             button.isVisible()
             and button.geometry().right() <= toolbar.contentsRect().right()
             for button in buttons
-        )
+        ), diagnostics
     finally:
         qapp.setFont(baseline_font)
 

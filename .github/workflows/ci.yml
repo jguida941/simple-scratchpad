@@ -43,6 +43,10 @@ jobs:
         with:
           python-version: "3.14"
           cache: pip
+      - name: Configure Windows offscreen fonts
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Add-Content -Path $env:GITHUB_ENV -Value 'QT_QPA_FONTDIR=C:/Windows/Fonts'
       - name: Install Linux GUI runtime libraries for tests
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends libegl1 libgl1 libxkbcommon-x11-0
@@ -100,6 +104,10 @@ jobs:
         with:
           python-version: "3.14"
           cache: pip
+      - name: Configure Windows offscreen fonts
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Add-Content -Path $env:GITHUB_ENV -Value 'QT_QPA_FONTDIR=C:/Windows/Fonts'
       - name: Install Linux GUI runtime libraries for canary
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends libegl1 libgl1 libxkbcommon-x11-0

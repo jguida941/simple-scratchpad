@@ -159,6 +159,8 @@ def test_ci_runs_native_cli_and_canary_gates_on_all_supported_host_families():
         assert "if: runner.os == 'Linux'" in job
         for package in ("libegl1", "libgl1", "libxkbcommon-x11-0"):
             assert package in job
+        assert "if: runner.os == 'Windows'" in job
+        assert "QT_QPA_FONTDIR=C:/Windows/Fonts" in job
     assert "permissions:\n  contents: read" in workflow
     assert "needs: [core-cli, gui, web-source, package, repository-boot-canary]" in workflow
 
