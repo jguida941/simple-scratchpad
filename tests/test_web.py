@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
@@ -36,6 +37,19 @@ class LocalAsgiClient:
 
     def delete(self, path: str, **kwargs):
         return self.request("DELETE", path, **kwargs)
+
+
+class ScratchpadTokenParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.tokens: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attributes = dict(attrs)
+        if tag == "meta" and attributes.get("name") == "scratchpad-token":
+            token = attributes.get("content")
+            if token is not None:
+                self.tokens.append(token)
 
 
 def client_for(root: Path) -> tuple[LocalAsgiClient, dict[str, str]]:
@@ -131,9 +145,23 @@ def test_workspace_is_the_single_structured_mode_authority(tmp_path: Path) -> No
 
 
 def test_mutations_require_the_process_token(tmp_path: Path) -> None:
-    client, headers = client_for(tmp_path)
+    app = create_web_app(tmp_path)
+    client = LocalAsgiClient(app)
+    parser = ScratchpadTokenParser()
+    parser.feed(client.get("/").text)
+    assert parser.tokens == [app.state.scratchpad_token]
+
+    headers = {"x-scratchpad-token": parser.tokens[0]}
     payload = {"category": "ideas", "title": "Protected", "kind": "note", "format": "markdown"}
     assert client.post("/api/v1/artifacts", json=payload).status_code == 403
+    assert (
+        client.post(
+            "/api/v1/artifacts",
+            json=payload,
+            headers={"x-scratchpad-token": "wrong-token"},
+        ).status_code
+        == 403
+    )
     assert client.post("/api/v1/artifacts", json=payload, headers=headers).status_code == 201
 
 
