@@ -33,8 +33,17 @@ def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _receipt_path_spellings(path: Path) -> tuple[str, ...]:
+    return tuple(sorted({str(path), str(path.resolve())}, key=len, reverse=True))
+
+
 def _sanitize_receipt_text(value: str, *, root: Path, base: Path) -> str:
-    return value.replace(str(root), "<SCRATCHPAD>").replace(str(base), "<CANARY>")
+    sanitized = value
+    for spelling in _receipt_path_spellings(root):
+        sanitized = sanitized.replace(spelling, "<SCRATCHPAD>")
+    for spelling in _receipt_path_spellings(base):
+        sanitized = sanitized.replace(spelling, "<CANARY>")
+    return sanitized
 
 
 def _command_receipt(
@@ -578,6 +587,21 @@ def main(argv: list[str] | None = None) -> int:
         attachment = base / "synthetic-attachment.txt"
         attachment.write_text("synthetic attachment\n", encoding="utf-8")
         run(["attach", "research/local-first-notes.md", str(attachment)])
+        linked_attachment = base / "synthetic-linked-attachment.txt"
+        linked_attachment.write_text("synthetic linked attachment\n", encoding="utf-8")
+        run(
+            [
+                "attach",
+                "research/local-first-notes.md",
+                str(linked_attachment),
+                "--link",
+            ]
+        )
+        missing_attachment = base / "missing-attachment.txt"
+        run(
+            ["attach", "research/local-first-notes.md", str(missing_attachment)],
+            expected=1,
+        )
         run(["move", "research/local-first-notes.md", "ideas/"])
         assert_projection_safety()
         run(["reindex"])

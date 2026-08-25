@@ -71,6 +71,49 @@ def test_command_receipt_sanitizes_each_persisted_channel(tmp_path: Path) -> Non
     assert record["stderr_sha256"] == sha256(expected_stderr.encode()).hexdigest()
 
 
+def test_receipt_sanitizer_replaces_lexical_and_resolved_path_spellings(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    lexical_base = tmp_path / "lexical-canary"
+    lexical_root = lexical_base / "demo-scratchpad"
+    resolved_base = tmp_path / "resolved-canary"
+    resolved_root = resolved_base / "demo-scratchpad"
+    aliases = {
+        lexical_base: resolved_base,
+        lexical_root: resolved_root,
+    }
+    original_resolve = Path.resolve
+
+    def resolve_alias(path: Path, strict: bool = False) -> Path:
+        return aliases.get(path, original_resolve(path, strict=strict))
+
+    monkeypatch.setattr(Path, "resolve", resolve_alias)
+    value = "|".join(
+        str(path)
+        for path in (
+            lexical_root / "lexical-note.md",
+            resolved_root / "resolved-note.md",
+            lexical_base / "lexical-file.txt",
+            resolved_base / "resolved-file.txt",
+        )
+    )
+    expected = "|".join(
+        str(path)
+        for path in (
+            Path("<SCRATCHPAD>") / "lexical-note.md",
+            Path("<SCRATCHPAD>") / "resolved-note.md",
+            Path("<CANARY>") / "lexical-file.txt",
+            Path("<CANARY>") / "resolved-file.txt",
+        )
+    )
+
+    assert (
+        canary._sanitize_receipt_text(value, root=lexical_root, base=lexical_base)
+        == expected
+    )
+
+
 def test_idempotence_receipt_is_in_the_final_checksum_manifest(
     tmp_path: Path, monkeypatch
 ):

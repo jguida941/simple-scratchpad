@@ -47,16 +47,60 @@ def test_canary_report_records_runtime_inventory_and_controlled_tools(
     assert "note" not in report
     serialized_report = json.dumps(report, sort_keys=True)
     log = (output / "canary.log").read_text(encoding="utf-8")
-    assert "simple-scratchpad-canary-" not in serialized_report
-    assert "simple-scratchpad-canary-" not in log
-    attachment_commands = [
-        record["command"]
+    assert (
+        "simple-scratchpad-canary-" not in serialized_report
+    ), "canary report retained a disposable path"
+    assert "simple-scratchpad-canary-" not in log, "canary log retained a disposable path"
+    attachment_records = [
+        record
         for record in report["commands"]
         if record["command"][3:4] == ["attach"]
     ]
-    assert len(attachment_commands) == 1
-    assert attachment_commands[0][-1].startswith("<CANARY>")
-    assert not Path(attachment_commands[0][-1]).is_absolute()
+    assert len(attachment_records) == 3
+    attachment_sources = [
+        token
+        for record in attachment_records
+        for token in record["command"][4:]
+        if token.endswith(".txt")
+    ]
+    assert {Path(source).name for source in attachment_sources} == {
+        "synthetic-attachment.txt",
+        "synthetic-linked-attachment.txt",
+        "missing-attachment.txt",
+    }
+    assert all(source.startswith("<CANARY>") for source in attachment_sources)
+    assert all(not Path(source).is_absolute() for source in attachment_sources)
+    assert any(
+        "<CANARY>" in record["stdout"] for record in attachment_records
+    ), "canary stdout receipt did not exercise path sanitization"
+    assert any(
+        "<CANARY>" in record["stderr"] for record in attachment_records
+    ), "canary stderr receipt did not exercise path sanitization"
+    linked_record = next(
+        record
+        for record in attachment_records
+        if any(
+            Path(token).name == "synthetic-linked-attachment.txt"
+            for token in record["command"][4:]
+        )
+    )
+    missing_record = next(
+        record
+        for record in attachment_records
+        if any(
+            Path(token).name == "missing-attachment.txt"
+            for token in record["command"][4:]
+        )
+    )
+    linked_path = str(Path("<CANARY>") / "synthetic-linked-attachment.txt")
+    missing_path = str(Path("<CANARY>") / "missing-attachment.txt")
+    assert linked_record["stdout"] == (
+        "Attached synthetic-linked-attachment.txt to "
+        f"research/local-first-notes.md ({linked_path})\n"
+    ), "canary stdout receipt did not use the exact placeholder"
+    assert missing_record["stderr"] == (
+        f"Error: attachment does not exist: {missing_path}\n"
+    ), "canary stderr receipt did not use the exact placeholder"
     checksum_manifest = (output / "SHA256SUMS").read_bytes()
     assert b"\r\n" not in checksum_manifest
     assert checksum_manifest.endswith(b"\n")
