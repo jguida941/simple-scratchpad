@@ -1,0 +1,153 @@
+from __future__ import annotations
+
+import ast
+import re
+from pathlib import Path
+
+import pytest
+
+from simple_scratchpad import cli
+from simple_scratchpad import canary
+
+ROOT = Path(__file__).resolve().parents[1]
+README = ROOT / "README.md"
+CLI_REFERENCE = ROOT / "docs" / "cli.md"
+PUBLIC_GUIDES = (README, *sorted((ROOT / "docs").rglob("*.md")))
+
+
+def parser_commands(parser=None, prefix=()):
+    parser = parser or cli.build_parser()
+    found: dict[tuple[str, ...], object] = {}
+    for action in parser._actions:
+        choices = getattr(action, "choices", None)
+        if not isinstance(choices, dict):
+            continue
+        for name, child in choices.items():
+            command = (*prefix, name)
+            if callable(child.get_default("func")):
+                found[command] = child
+            found.update(parser_commands(child, command))
+    return found
+
+
+COMMANDS = parser_commands()
+
+
+def test_parser_has_recursive_reachable_inventory():
+    assert len(COMMANDS) >= 5
+    assert all(callable(parser.get_default("func")) for parser in COMMANDS.values())
+
+
+def documented_commands() -> set[str]:
+    text = "\n".join(path.read_text(encoding="utf-8") for path in (README, CLI_REFERENCE))
+    return {
+        line.removeprefix("scratchpad ")
+        for line in text.splitlines()
+        if re.fullmatch(r"scratchpad(?:[ \t]+[a-z]+)+", line)
+    }
+
+
+@pytest.mark.parametrize("command", sorted(COMMANDS), ids=lambda parts: "-".join(parts))
+def test_public_docs_project_every_parser_command(command):
+    assert " ".join(command) in documented_commands()
+
+
+def test_public_docs_do_not_advertise_nonexistent_commands():
+    assert documented_commands() == {" ".join(command) for command in COMMANDS}
+
+
+def test_canary_exercises_every_parser_command_without_a_test_owned_command_list():
+    tree = ast.parse(Path(canary.__file__).read_text(encoding="utf-8"))
+    invoked = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name) or node.func.id != "run" or not node.args:
+            continue
+        argument = node.args[0]
+        if not isinstance(argument, ast.List):
+            continue
+        tokens = [item.value for item in argument.elts if isinstance(item, ast.Constant) and isinstance(item.value, str)]
+        if not tokens:
+            continue
+        candidates = [command for command in COMMANDS if tokens[: len(command)] == list(command)]
+        if candidates:
+            invoked.add(max(candidates, key=len))
+    assert invoked == set(COMMANDS)
+
+
+def test_public_document_links_and_images_are_relative_existing_and_have_alt_text():
+    images: set[Path] = set()
+    for document in PUBLIC_GUIDES:
+        text = document.read_text(encoding="utf-8")
+        links = re.findall(r"(!?)\[([^\]]*)\]\(([^)]+)\)", text)
+        for bang, label, target in links:
+            if target.startswith(("https://", "http://", "mailto:")) or target.startswith("#"):
+                continue
+            clean = target.split("#", 1)[0]
+            assert not Path(clean).is_absolute(), f"{document}: {target}"
+            resolved = (document.parent / clean).resolve()
+            assert resolved.exists(), f"{document.relative_to(ROOT)}: {target}"
+            if bang:
+                assert label.strip(), f"missing alt text for {target}"
+                images.add(resolved)
+    assert {path.name for path in images} == {
+        "cli-capture.png",
+        "cli-trash-restore.png",
+        "cli-workflow.png",
+        "gui-capture.png",
+        "gui-compact.png",
+        "gui-dark.png",
+        "gui-github.png",
+        "gui-overview.png",
+        "gui-settings.png",
+    }
+
+
+def test_handwritten_docs_and_images_are_outside_generated_index():
+    text = README.read_text(encoding="utf-8")
+    start, end = text.index("<!-- SCRATCHPAD_INDEX_START -->"), text.index("<!-- SCRATCHPAD_INDEX_END -->")
+    generated = text[start:end]
+    assert "docs/images" not in generated
+    assert "scratchpad " not in generated
+
+
+def test_ci_declared_gates_bootstrap_their_tools():
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    web_job = workflow.split("  web-source:", 1)[1].split("  package:", 1)[0]
+    package_job = workflow.split("  package:", 1)[1].split("  repository-boot-canary:", 1)[0]
+
+    assert "actions/setup-node@v4" in web_job
+    assert "npm ci" in web_job
+    assert "npm run check:web" in web_job
+    assert 'python -m pip install -e ".[test]"' in package_job
+
+
+def test_ci_runs_native_cli_and_canary_gates_on_all_supported_host_families():
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    gui_job = workflow.split("  gui:", 1)[1].split("  web-source:", 1)[0]
+    canary_job = workflow.split("  repository-boot-canary:", 1)[1].split("  release-gate:", 1)[0]
+
+    for operating_system in ("ubuntu-latest", "macos-latest", "windows-latest"):
+        assert operating_system in workflow
+    assert 'python: ["3.10", "3.12", "3.14"]' in workflow
+    assert 'python -m pytest -m "not gui and not packaging"' in workflow
+    assert 'python -m pip install -e ".[web,test]"' in workflow
+    assert "python -m pytest -m gui" in workflow
+    assert 'python -m pip install -e ".[gui,gui-test,web,test]"' in workflow
+    assert "python -m pytest -m packaging" in workflow
+    assert "python -m pytest tests/test_packaging.py" not in workflow
+    assert "python -m pytest tests/test_gui.py -m gui" not in workflow
+    assert "python scripts/generate_screenshots.py" in workflow
+    assert "python run.py canary --output canary-artifacts" in workflow
+    assert "python scripts/verify_install_idempotence.py" in workflow
+    for job in (gui_job, canary_job):
+        assert "if: runner.os == 'Linux'" in job
+        for package in ("libegl1", "libgl1", "libxkbcommon-x11-0"):
+            assert package in job
+    assert "permissions:\n  contents: read" in workflow
+    assert "needs: [core-cli, gui, web-source, package, repository-boot-canary]" in workflow
+
+
+def test_gui_dependent_test_modules_are_partitioned_with_their_dependencies():
+    for relative in ("tests/test_canary.py", "tests/test_desktop_design_contract.py"):
+        source = (ROOT / relative).read_text(encoding="utf-8")
+        assert "pytestmark = pytest.mark.gui" in source

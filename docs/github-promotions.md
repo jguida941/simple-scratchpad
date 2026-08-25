@@ -1,0 +1,81 @@
+# GitHub promotions
+
+A promotion copies reviewed Scratchpad material into another repository through a draft pull
+request. It does not move or delete the source artifact.
+
+## Requirements
+
+- Git is installed.
+- [GitHub CLI](https://cli.github.com/) is installed and authenticated.
+- The configured account can clone and push to the destination repository.
+- A named destination exists in `scratchpad.toml`.
+
+```console
+gh auth status
+scratchpad config destination browse
+```
+
+The interactive setup loads repositories you can push to, their branches, and their repository
+folders through authenticated GitHub API requests. In the desktop app, use **Settings → GitHub → Add
+from GitHub** for the same selector-based flow. You do not need to remember an owner/repository,
+branch, remote folder, or local note path. Manual `config destination add` is retained for scripts and
+advanced/offline setup.
+
+In the desktop chooser, **Saved name** is only a local label such as `course-notes`; it does not
+derive or change the selected repository. Choose the repository, branch, and folder independently.
+No folder is preselected. To target the top level, deliberately choose **Repository root (explicit)**.
+Settings also lets you edit an existing saved destination, and the GitHub view displays every choice
+as `saved name — OWNER/REPO/folder` so similarly named targets cannot be confused.
+
+![GitHub publication view with a saved repository, selected workspace notes, and exact-diff area](images/gui-github.png)
+
+## Reviewed workflow
+
+Prepare a recoverable bundle:
+
+```console
+scratchpad promote prepare --destination course \
+  research/control-flow.md ideas/debugging-checklist.md
+```
+
+Scratchpad copies the exact source bytes into `.scratchpad/promotions/<id>/`, records source and
+target paths plus SHA-256 hashes, and prints the plan ID.
+
+Clone the destination and print the exact diff:
+
+```console
+scratchpad promote preview 20260815T120000Z-a1b2c3d4e5
+```
+
+The preview binds the destination HEAD and the diff hash. The desktop prepared state and final
+Cancel-default confirmation repeat the exact repository, branch, folder, and target filenames.
+Review the complete output. Preparing a plan alone cannot submit it.
+
+Create a draft pull request only after review:
+
+```console
+scratchpad promote submit 20260815T120000Z-a1b2c3d4e5 --yes
+```
+
+Before writing, Scratchpad verifies that:
+
+- every source artifact still matches its prepared checksum;
+- every promotion payload still matches;
+- destination HEAD still equals the previewed revision;
+- the newly calculated diff exactly matches the preview hash;
+- no two selected artifacts resolve to the same target filename;
+- the destination actually has content changes.
+
+If any check fails, no pull request is created. Prepare or preview again after reviewing the change.
+Successful submission creates a new `scratchpad/<plan-id>` branch and a draft pull request. It never
+pushes directly to the base branch.
+
+List recoverable plans and their states with:
+
+```console
+scratchpad promote list
+```
+
+GitHub credentials remain in the GitHub CLI credential store, not `scratchpad.toml` or promotion
+manifests. CI can run Scratchpad checks and canaries, but publishing to someone else's repository
+should use a separately reviewed workflow with narrowly scoped credentials and protected environments.

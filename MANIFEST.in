@@ -1,0 +1,6 @@
+include README.md
+include run.py
+recursive-include scripts *.py
+recursive-include docs/images *.png
+recursive-include src/simple_scratchpad/web_assets *.html *.css *.js
+recursive-include tests *.py

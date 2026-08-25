@@ -1,0 +1,280 @@
+{
+  "suite": "simple-scratchpad-native-desktop",
+  "version": 6,
+  "required_aspects": [
+    "archetype",
+    "orientation",
+    "navigation",
+    "layout",
+    "spacing",
+    "actions",
+    "menus",
+    "toolbar",
+    "collection",
+    "editor",
+    "preview",
+    "inspector",
+    "modes",
+    "dialogs",
+    "help",
+    "feedback",
+    "states",
+    "accessibility",
+    "shortcuts",
+    "theme",
+    "typography",
+    "persistence",
+    "safety",
+    "source",
+    "authority",
+    "lifecycle",
+    "evidence"
+  ],
+  "checks": [
+    {
+      "id": "desktop-archetype-writing-workbench",
+      "aspect": "archetype",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-orientation-local-workspace",
+      "aspect": "orientation",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-navigation-single-owner",
+      "aspect": "navigation",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-navigation-collapse-recovery",
+      "aspect": "navigation",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-layout-native-regions",
+      "aspect": "layout",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-layout-editor-floor",
+      "aspect": "layout",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-spacing-grid",
+      "aspect": "spacing",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-actions-shared",
+      "aspect": "actions",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-menus-complete",
+      "aspect": "menus",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-toolbar-bounded",
+      "aspect": "toolbar",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-toolbar-action-context",
+      "aspect": "toolbar",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-primary-hierarchy",
+      "aspect": "actions",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-compact-action-rhythm",
+      "aspect": "actions",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-collection-find-controls",
+      "aspect": "collection",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-library-vertical-split",
+      "aspect": "collection",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-editor-write-first",
+      "aspect": "editor",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-editor-persistent-boundary",
+      "aspect": "editor",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-preview-format-aware",
+      "aspect": "preview",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-inspector-secondary",
+      "aspect": "inspector",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-modes-shared-catalog",
+      "aspect": "modes",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-dialogs-bounded",
+      "aspect": "dialogs",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-settings-theme-surfaces",
+      "aspect": "dialogs",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-settings-task-pages",
+      "aspect": "dialogs",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-help-f1",
+      "aspect": "help",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-help-return-path",
+      "aspect": "help",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-help-complete",
+      "aspect": "help",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-feedback-sanitized",
+      "aspect": "feedback",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-states-owned",
+      "aspect": "states",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-accessible-names",
+      "aspect": "accessibility",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-focus-regions",
+      "aspect": "accessibility",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-shortcuts-standard",
+      "aspect": "shortcuts",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-no-empty-trash-shortcut",
+      "aspect": "safety",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-theme-token-table",
+      "aspect": "theme",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-theme-single-owner",
+      "aspect": "theme",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-typography-floors",
+      "aspect": "typography",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-typography-independent-scales",
+      "aspect": "typography",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-layout-persistence",
+      "aspect": "persistence",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-unsaved-lifecycle",
+      "aspect": "lifecycle",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-trash-recovery-hierarchy",
+      "aspect": "safety",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-promotion-review-boundary",
+      "aspect": "authority",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-promotion-destination-workflow",
+      "aspect": "authority",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-promotion-api-discovery",
+      "aspect": "authority",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-promotion-library-selection",
+      "aspect": "authority",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-promotion-preview-dominant",
+      "aspect": "layout",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-theme-surface-coverage",
+      "aspect": "theme",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-theme-token-contrast",
+      "aspect": "theme",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-source-modules",
+      "aspect": "source",
+      "status": "automated"
+    },
+    {
+      "id": "desktop-visual-real-display",
+      "aspect": "evidence",
+      "status": "manual"
+    },
+    {
+      "id": "desktop-assistive-technology",
+      "aspect": "evidence",
+      "status": "manual"
+    }
+  ]
+}
