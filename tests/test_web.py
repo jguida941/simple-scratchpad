@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
@@ -38,9 +39,85 @@ class LocalAsgiClient:
         return self.request("DELETE", path, **kwargs)
 
 
+class ScratchpadTokenParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.tokens: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attributes = dict(attrs)
+        if tag == "meta" and attributes.get("name") == "scratchpad-token":
+            token = attributes.get("content")
+            if token is not None:
+                self.tokens.append(token)
+
+
 def client_for(root: Path) -> tuple[LocalAsgiClient, dict[str, str]]:
     app = create_web_app(root)
     return LocalAsgiClient(app), {"x-scratchpad-token": app.state.scratchpad_token}
+
+
+def test_web_bootstrap_preserves_an_already_current_legacy_checkout(tmp_path: Path) -> None:
+    readme = tmp_path / "README.md"
+    original = (
+        b"# Existing project\n\nOwner bytes.  \n\n"
+        b"<!-- SCRATCHPAD_INDEX_START -->\n\n"
+        b"_No notes captured yet._\n\n"
+        b"<!-- SCRATCHPAD_INDEX_END -->\n"
+    )
+    readme.write_bytes(original)
+
+    client, _headers = client_for(tmp_path)
+
+    assert readme.read_bytes() == original
+    assert not (tmp_path / "scratchpad.toml").exists()
+    assert client.get("/api/v1/config").text == ""
+    assert client.get("/api/v1/settings").json()["projections"] == [
+        {
+            "id": "legacy-readme",
+            "target": "README.md",
+            "style": "full",
+            "title": "Index",
+            "kinds": [],
+            "tags": [],
+        }
+    ]
+    assert client.get("/api/v1/maintenance/doctor").json() == {
+        "ok": True,
+        "diagnostics": [],
+    }
+
+
+def test_web_bootstrap_initializes_a_selected_markerless_readme_without_config(
+    tmp_path: Path,
+) -> None:
+    readme = tmp_path / "README.md"
+    original = b"# Existing project\r\n\r\nOwner suffix with spaces.  \r\n\r\n\r\n"
+    readme.write_bytes(original)
+
+    client, _headers = client_for(tmp_path)
+
+    updated = readme.read_bytes()
+    assert updated.startswith(original)
+    assert updated.count(b"<!-- SCRATCHPAD_INDEX_START -->") == 1
+    assert updated.count(b"<!-- SCRATCHPAD_INDEX_END -->") == 1
+    assert not (tmp_path / "scratchpad.toml").exists()
+    assert client.get("/api/v1/settings").json()["projections"][0]["id"] == "legacy-readme"
+    assert client.get("/api/v1/maintenance/doctor").json() == {
+        "ok": True,
+        "diagnostics": [],
+    }
+
+
+def test_web_bootstrap_initializes_an_intentionally_selected_empty_root(tmp_path: Path) -> None:
+    client, _headers = client_for(tmp_path)
+
+    assert (tmp_path / "scratchpad.toml").is_file()
+    assert (tmp_path / "INDEX.md").is_file()
+    assert client.get("/api/v1/maintenance/doctor").json() == {
+        "ok": True,
+        "diagnostics": [],
+    }
 
 
 def test_web_shell_and_maintained_modules_are_served_from_the_package(tmp_path: Path) -> None:
@@ -68,9 +145,23 @@ def test_workspace_is_the_single_structured_mode_authority(tmp_path: Path) -> No
 
 
 def test_mutations_require_the_process_token(tmp_path: Path) -> None:
-    client, headers = client_for(tmp_path)
+    app = create_web_app(tmp_path)
+    client = LocalAsgiClient(app)
+    parser = ScratchpadTokenParser()
+    parser.feed(client.get("/").text)
+    assert parser.tokens == [app.state.scratchpad_token]
+
+    headers = {"x-scratchpad-token": parser.tokens[0]}
     payload = {"category": "ideas", "title": "Protected", "kind": "note", "format": "markdown"}
     assert client.post("/api/v1/artifacts", json=payload).status_code == 403
+    assert (
+        client.post(
+            "/api/v1/artifacts",
+            json=payload,
+            headers={"x-scratchpad-token": "wrong-token"},
+        ).status_code
+        == 403
+    )
     assert client.post("/api/v1/artifacts", json=payload, headers=headers).status_code == 201
 
 

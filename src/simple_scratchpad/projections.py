@@ -38,6 +38,17 @@ def markers(spec: Projection) -> tuple[str, str]:
     )
 
 
+def _read_utf8(path: Path, *, errors: str = "strict") -> str:
+    """Decode without text-mode newline translation so owner bytes round-trip."""
+
+    return path.read_bytes().decode("utf-8", errors=errors)
+
+
+def _line_ending(text: str) -> str:
+    match = re.search(r"\r\n|\r|\n", text)
+    return match.group(0) if match else "\n"
+
+
 def marker_positions(text: str, start_marker: str, end_marker: str) -> tuple[int | None, int | None]:
     starts, ends = text.count(start_marker), text.count(end_marker)
     if starts == 0 and ends == 0:
@@ -55,12 +66,15 @@ def replace_projection(text: str, spec: Projection, body: str) -> str:
 
     start_marker, end_marker = markers(spec)
     start, end = marker_positions(text, start_marker, end_marker)
-    rendered = f"{start_marker}\n\n{body.rstrip()}\n\n{end_marker}"
+    newline = _line_ending(text)
+    normalized_body = body.rstrip().replace("\r\n", "\n").replace("\r", "\n")
+    rendered_body = normalized_body.replace("\n", newline)
+    rendered = f"{start_marker}{newline}{newline}{rendered_body}{newline}{newline}{end_marker}"
     if start is not None and end is not None:
         return f"{text[:start]}{rendered}{text[end + len(end_marker):]}"
-    separator = "" if not text or text.endswith("\n\n") else ("\n" if text.endswith("\n") else "\n\n")
-    heading = f"## {spec.title}\n\n"
-    return f"{text}{separator}{heading}{rendered}\n"
+    separator = "" if not text or text.endswith(newline * 2) else (newline if text.endswith(newline) else newline * 2)
+    heading = f"## {spec.title}{newline}{newline}"
+    return f"{text}{separator}{heading}{rendered}{newline}"
 
 
 class ProjectionManager:
@@ -88,7 +102,7 @@ class ProjectionManager:
                 if not target.is_file():
                     raise ValueError(f"projection target is not a file: {spec.target.as_posix()}")
                 start, end = markers(spec)
-                marker_positions(target.read_text(encoding="utf-8"), start, end)
+                marker_positions(_read_utf8(target), start, end)
 
     @staticmethod
     def _matches(item: CatalogItem, spec: Projection) -> bool:
@@ -134,7 +148,7 @@ class ProjectionManager:
         changed = False
         for spec in self.specs():
             target = self._target(spec)
-            current = target.read_text(encoding="utf-8") if target.exists() else ""
+            current = _read_utf8(target) if target.exists() else ""
             updated = replace_projection(current, spec, self.render(spec, materialized))
             if updated == current:
                 continue
@@ -152,7 +166,7 @@ class ProjectionManager:
                 if not target.is_file():
                     diagnostics.append(ProjectionDiagnostic("error", f"projection target is missing: {spec.target.as_posix()}"))
                     continue
-                text = target.read_text(encoding="utf-8", errors="replace")
+                text = _read_utf8(target, errors="replace")
                 start_marker, end_marker = markers(spec)
                 start, end = marker_positions(text, start_marker, end_marker)
                 if start is None or end is None:

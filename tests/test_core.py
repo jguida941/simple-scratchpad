@@ -275,6 +275,30 @@ def test_first_marker_insertion_preserves_all_trailing_owner_bytes(tmp_path: Pat
     assert INDEX_START in updated[len(original) :]
 
 
+def test_projection_refresh_preserves_crlf_owner_bytes_when_body_changes(tmp_path: Path):
+    start = INDEX_START.encode()
+    end = INDEX_END.encode()
+    original = (
+        b"# Existing owner prose  \r\n\r\n"
+        + start
+        + b"\r\n\r\n_No notes captured yet._\r\n\r\n"
+        + end
+        + b"\r\nOwner suffix.  \r\n\r\n"
+    )
+    readme = tmp_path / "README.md"
+    readme.write_bytes(original)
+    note = tmp_path / "ideas" / "existing.md"
+    note.parent.mkdir()
+    note.write_text("# Existing Note\n", encoding="utf-8")
+
+    ScratchpadRepository(tmp_path).reindex()
+
+    updated = readme.read_bytes()
+    assert updated[: updated.index(start)] == original[: original.index(start)]
+    assert updated[updated.index(end) + len(end) :] == original[original.index(end) + len(end) :]
+    assert b"[Existing Note](ideas/existing.md)" in updated
+
+
 @pytest.mark.skipif(not hasattr(Path, "symlink_to"), reason="symlinks unavailable")
 def test_symlink_backed_notes_are_not_managed(repo: ScratchpadRepository, tmp_path: Path):
     outside = tmp_path.parent / f"{tmp_path.name}-outside"

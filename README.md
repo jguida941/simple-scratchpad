@@ -118,7 +118,7 @@ revision and environments that were executed; see [Development and testing](docs
 ## Live artifact index
 
 The links below are generated from the artifacts in this repository. Everything outside the two
-markers—including this guide—remains handwritten.
+markers, including this guide, remains handwritten.
 
 <!-- SCRATCHPAD_INDEX_START -->
 
