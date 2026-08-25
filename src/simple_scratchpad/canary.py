@@ -33,6 +33,40 @@ def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _sanitize_receipt_text(value: str, *, root: Path, base: Path) -> str:
+    return value.replace(str(root), "<SCRATCHPAD>").replace(str(base), "<CANARY>")
+
+
+def _command_receipt(
+    arguments: list[str],
+    result: subprocess.CompletedProcess[str],
+    *,
+    root: Path,
+    base: Path,
+) -> dict[str, object]:
+    """Build one path-sanitized command receipt for persistent artifacts."""
+
+    sanitized_arguments = [
+        _sanitize_receipt_text(argument, root=root, base=base)
+        for argument in arguments
+    ]
+    sanitized_out = _sanitize_receipt_text(result.stdout, root=root, base=base)
+    sanitized_err = _sanitize_receipt_text(result.stderr, root=root, base=base)
+    return {
+        "command": [
+            "scratchpad",
+            "--root",
+            "<SCRATCHPAD>",
+            *sanitized_arguments,
+        ],
+        "exit_code": result.returncode,
+        "stdout_sha256": digest(sanitized_out.encode()),
+        "stderr_sha256": digest(sanitized_err.encode()),
+        "stdout": sanitized_out,
+        "stderr": sanitized_err,
+    }
+
+
 def _command_inventory() -> tuple[tuple[str, ...], ...]:
     """Derive public command leaves from the live recursive argparse tree."""
 
@@ -380,33 +414,21 @@ def main(argv: list[str] | None = None) -> int:
                 options["stdin"] = stdin
             result = subprocess.run(command, **options)
 
-            def sanitize(value: str) -> str:
-                return value.replace(str(root), "<SCRATCHPAD>").replace(
-                    str(base), "<CANARY>"
-                )
-
-            sanitized_arguments = [sanitize(argument) for argument in arguments]
-            sanitized_out = sanitize(result.stdout)
-            sanitized_err = sanitize(result.stderr)
-            records.append(
-                {
-                    "command": [
-                        "scratchpad",
-                        "--root",
-                        "<SCRATCHPAD>",
-                        *sanitized_arguments,
-                    ],
-                    "exit_code": result.returncode,
-                    "stdout_sha256": digest(sanitized_out.encode()),
-                    "stderr_sha256": digest(sanitized_err.encode()),
-                    "stdout": sanitized_out,
-                    "stderr": sanitized_err,
-                }
+            record = _command_receipt(
+                arguments,
+                result,
+                root=root,
+                base=base,
             )
+            records.append(record)
             if result.returncode != expected:
+                recorded_command = record["command"]
+                recorded_stderr = record["stderr"]
+                assert isinstance(recorded_command, list)
+                assert isinstance(recorded_stderr, str)
                 raise RuntimeError(
                     f"canary command failed ({result.returncode}): "
-                    f"{' '.join(sanitized_arguments)}\n{sanitized_err}"
+                    f"{' '.join(recorded_command[3:])}\n{recorded_stderr}"
                 )
             return result
 
