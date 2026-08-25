@@ -45,6 +45,18 @@ def test_canary_report_records_runtime_inventory_and_controlled_tools(
     assert set(report["fake_tools"]["resolved"]) == {"gh", "canary-editor"}
     assert "authority" not in report
     assert "note" not in report
+    serialized_report = json.dumps(report, sort_keys=True)
+    log = (output / "canary.log").read_text(encoding="utf-8")
+    assert "simple-scratchpad-canary-" not in serialized_report
+    assert "simple-scratchpad-canary-" not in log
+    attachment_commands = [
+        record["command"]
+        for record in report["commands"]
+        if record["command"][3:4] == ["attach"]
+    ]
+    assert len(attachment_commands) == 1
+    assert attachment_commands[0][-1].startswith("<CANARY>")
+    assert not Path(attachment_commands[0][-1]).is_absolute()
     checksum_manifest = (output / "SHA256SUMS").read_bytes()
     assert b"\r\n" not in checksum_manifest
     assert checksum_manifest.endswith(b"\n")

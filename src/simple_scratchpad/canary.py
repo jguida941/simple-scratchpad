@@ -379,11 +379,23 @@ def main(argv: list[str] | None = None) -> int:
             if stdin is not None:
                 options["stdin"] = stdin
             result = subprocess.run(command, **options)
-            sanitized_out = result.stdout.replace(str(root), "<SCRATCHPAD>")
-            sanitized_err = result.stderr.replace(str(root), "<SCRATCHPAD>")
+
+            def sanitize(value: str) -> str:
+                return value.replace(str(root), "<SCRATCHPAD>").replace(
+                    str(base), "<CANARY>"
+                )
+
+            sanitized_arguments = [sanitize(argument) for argument in arguments]
+            sanitized_out = sanitize(result.stdout)
+            sanitized_err = sanitize(result.stderr)
             records.append(
                 {
-                    "command": ["scratchpad", "--root", "<SCRATCHPAD>", *arguments],
+                    "command": [
+                        "scratchpad",
+                        "--root",
+                        "<SCRATCHPAD>",
+                        *sanitized_arguments,
+                    ],
                     "exit_code": result.returncode,
                     "stdout_sha256": digest(sanitized_out.encode()),
                     "stderr_sha256": digest(sanitized_err.encode()),
@@ -394,7 +406,7 @@ def main(argv: list[str] | None = None) -> int:
             if result.returncode != expected:
                 raise RuntimeError(
                     f"canary command failed ({result.returncode}): "
-                    f"{' '.join(arguments)}\n{result.stderr}"
+                    f"{' '.join(sanitized_arguments)}\n{sanitized_err}"
                 )
             return result
 
