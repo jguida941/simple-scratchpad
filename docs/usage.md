@@ -4,17 +4,38 @@ The terminal, desktop app, and local web workbench are adapters over the same ap
 An artifact created in one appears in the others after refresh; storage and safety behavior do not
 change with the interface.
 
+## Start with a shared workspace
+
+Follow [installation and workspace setup](installation.md#initialize-a-workspace), then pass the
+same workspace path to the desktop, browser, or CLI. Keep this folder separate from individual
+GitHub repositories if you want one central place for all your projects.
+
+| View | Shows |
+| --- | --- |
+| All files | All artifact kinds together |
+| Notes | Ordinary notes |
+| Tasks | Task artifacts |
+| Code | Code snippets |
+| Research | Research artifacts |
+
+Views filter by artifact kind, while categories are folders. For example, a research artifact
+can have its own category and still appear in Research. The Default view selected in Workspace
+settings determines which configured view opens on startup.
+
 ## Where your files live
 
 The Markdown or plain-text artifact is the source of truth and can be opened in any text editor.
 Structured metadata, copied attachments, configuration backups, recoverable trash, and promotion
 bundles are stored under `.scratchpad/`. Managed paths stay inside the selected workspace root;
-moves and restores never overwrite an existing target. For catalog ownership and recovery rules,
-see [Catalogs and projections](catalogs.md) and [Troubleshooting](troubleshooting.md).
+moves and restores never overwrite an existing target. Keep the workspace, including this state
+and `scratchpad.toml`, when backing up notes or moving them to another device. For catalog ownership
+and recovery rules, see [Catalogs and projections](catalogs.md) and [Troubleshooting](troubleshooting.md).
 
 ## Capture from the terminal
 
-With no arguments, `scratchpad` starts the same interactive capture flow as `scratchpad add`:
+Run the installed `scratchpad` command inside the intended workspace, or set its global
+`--root` option. From the checkout, `python run.py cli --root /path/to/workspace add` is equivalent.
+With no arguments, the installed `scratchpad` starts the same interactive capture flow as `scratchpad add`:
 
 ```console
 $ scratchpad add
@@ -121,11 +142,10 @@ The desktop window provides:
 
 ![Desktop workbench with a searchable artifact tree and Markdown preview](images/gui-overview.png)
 
-At the supported 1040px minimum, the 40px command bar remains one row: it keeps **Library**, Search,
-and all common actions directly visible without a **More** popup or Qt overflow button. The Library
-and Inspector can still be hidden when you want the entire width for writing. If you drag Library
-fully closed, choose **Library** in the command bar to restore it; the divider remains wide enough to
-grab directly as well.
+The desktop workbench targets a compact 1040px minimum width. The command bar groups
+icon actions around Search; hover over an icon to see its command. The Library and Inspector can
+be hidden to make more room for writing. Use the Library toggle to restore the sidebar.
+Interface scale changes the space needed by controls, so verify readability at your preferred size.
 
 ![Compact-width desktop workbench with one-row toolbar and directly visible actions](images/gui-compact.png)
 
@@ -144,17 +164,14 @@ Capture uses a structured form while still allowing a custom category:
 
 ![Desktop capture form for a research artifact with portable content](images/gui-capture.png)
 
-GitHub destinations can be added from **Settings → GitHub → Add from GitHub**. The chooser uses the
-authenticated GitHub API to list repositories, branches, and folders; local notes are selected by
-title and location in the publication view. **Saved name** is only a local label. Folder selection is
-required, repository root must be selected explicitly, and existing destinations can be corrected
-with **Edit selected**. The publication picker and both review steps show the exact repository,
-folder, and target files. The equivalent CLI setup is interactive:
+GitHub destinations can be added from **Settings → GitHub → Add from GitHub**. The chooser
+loads repositories, branches, and folders through the authenticated GitHub CLI. In **Send to
+GitHub**, select a saved destination and the notes to send, prepare the exact changes, then
+confirm the draft PR. An optional destination catalog updates the remote README or index in
+the same PR. If a publication is incomplete, reopen its saved plan rather than prepare a new one.
 
-```console
-scratchpad config destination browse
-python run.py gui
-```
+See the [GitHub publishing guide](github-promotions.md) for setup, category preservation,
+and recovery.
 
 ![GitHub publication view with repository destination, selected notes, and exact-change preview](images/gui-github.png)
 
@@ -172,14 +189,17 @@ come from the server/configuration response rather than a second hard-coded Java
 Search is debounced, older requests are cancelled, and only the newest result is admitted. User
 content is rendered with DOM text nodes rather than inserted as HTML.
 
-Both interfaces use **All files** for notes, tasks, snippets, and research together. **Notes**
-shows only ordinary notes; Tasks, Code, and Research filter by artifact kind. The configured
-Default view in Workspace settings is used on startup, regardless of the last view visited. The Write surface
-uses the full available editor width; browser Preview keeps a narrower reading measure.
+Open the loopback address in your browser. The Write surface uses the full available editor
+width; Preview uses a narrower reading measure. The publication page adapts to the available
+workbench width, including when the Library is visible. The confirmation defaults to cancellation
+and displays a distinct saved publication view during recovery.
 
 The browser interface supports capture, search, mode fields, Markdown preview, explicit save/revert,
-trash/restore, configuration, maintenance, and reviewed GitHub promotion. It uses the same optimistic
-write and path-validation rules as the other interfaces.
+trash/restore, configuration, maintenance, and reviewed GitHub publication. It uses the same optimistic
+write and path-validation rules as the other interfaces. The Qt destination chooser offers
+API-backed browsing; in browser Settings, enter the destination details directly. Both use
+the same saved destination configuration. Refresh after saving in another interface; the
+workspace is shared, but the editors do not live-sync unsaved changes.
 
 ## Recoverable trash
 

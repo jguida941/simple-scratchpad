@@ -5,6 +5,7 @@ no third-party runtime dependency. Qt and local-web dependencies are optional ex
 
 ## Repository bootstrap
 
+Use `python3` instead of `python` below if that is the command for your installed Python.
 From a checkout:
 
 ```console
@@ -22,31 +23,25 @@ python run.py web --root /path/to/scratchpad --port 8765
 python run.py cli --root /path/to/scratchpad list
 ```
 
-The web server binds to loopback and embeds a process-specific mutation token in the page it
-serves. Keep the local session private; the server is intended only for the same device and rejects
-non-loopback clients.
+Open [http://127.0.0.1:8765](http://127.0.0.1:8765) after starting the web server (adjust the
+port if you supplied a different one). Stop the server with Ctrl+C in its terminal.
+The web workbench is intended only for use on the same device. It binds to loopback
+and rejects non-loopback clients; it is not a hosted or multi-user service.
 
 ## Install without launching
 
-Install all interactive interfaces:
+Choose one command for the interfaces you need. Installation does not launch the application.
 
-```console
-python run.py install
-```
-
-Install a single interface into a fresh environment:
-
-```console
-python run.py install --cli-only
-python run.py install --gui-only
-python run.py install --web-only
-```
-
-These commands install dependencies without launching the application.
+| Command | Requested dependencies |
+| --- | --- |
+| `python run.py install` | CLI, desktop, and local web |
+| `python run.py install --cli-only` | CLI only |
+| `python run.py install --gui-only` | CLI and desktop |
+| `python run.py install --web-only` | CLI and local web |
 
 All front doors reuse the same checkout-local environment. GUI launch requests Qt, web launch
-requests the web dependencies, and CLI launch requests no runtime extras. Previously installed
-optional dependencies are retained, so changing interfaces does not repeatedly reinstall them.
+requests the web dependencies, and CLI launch requests no runtime extras. Previously requested optional dependencies are retained. Switching to an interface whose dependencies
+are already installed does not repeat the installation while the environment fingerprint is current.
 Use `--refresh` to reconcile dependencies when needed. Successful installs check package
 dependencies and record the requested extras, checkout, Python identity, and project metadata.
 The bootstrap verifies the interpreter belongs to its local environment and does not inherit
@@ -58,33 +53,38 @@ a timestamped `.venv.quarantine-*` directory rather than deleting it automatical
 
 ## Inspect and reclaim dependency storage
 
-Close desktop and browser-server instances, then run these commands from the checkout
-using a Python interpreter outside its virtual environment:
+Close the desktop app and stop any browser server. From the checkout, use a Python
+interpreter outside its virtual environment.
 
 ```console
 python run.py status
 python run.py uninstall
-python run.py uninstall --quarantines-only --yes
-python run.py uninstall --yes
 ```
 
-`status` lists recognized environment directories and their logical file sizes. `uninstall`
-previews the selection without installing or deleting anything. With `--yes`, it permanently
-deletes the current `.venv` and recognized quarantined environments directly, without moving
-them to the operating system's Trash. Use `--quarantines-only` to keep the current environment.
-The previous `clean` command remains an alias.
+These commands report recognized environment directories and logical file sizes. Uninstall
+without `--yes` is a preview only. After reviewing the list, choose the appropriate removal:
+
+| Command | What it removes |
+| --- | --- |
+| `python run.py uninstall --yes` | Current `.venv` and recognized quarantined environments |
+| `python run.py uninstall --quarantines-only --yes` | Recognized quarantined environments only |
+
+Deletion is permanent and does not move dependencies to the operating system's Trash.
+The earlier `clean` command remains an alias. Run `python run.py status` again to check
+what remains.
 
 Linked or unidentified environment paths are refused. If your shell has activated the
 environment, deactivate it before uninstalling. The command does not remove notes, workspace
 configuration, or files outside these environment directories. Do not keep personal files
 inside a virtual environment.
 
-After cleaning, start only the interface you need, or use `install --cli-only` to recreate a
-minimal CLI environment. That install command does not uninstall extras from an existing
-environment.
+After uninstalling, launch only the interface you need or install a selected profile.
+Installing a smaller profile into an existing environment does not remove optional packages.
+A fresh minimal installation requires uninstalling first.
 
-Other checkouts, files already in the operating system's Trash, and previously downloaded
-packages in shared pip caches are not deleted. For an environment previously moved to macOS
+Every separate checkout has its own environment. Other checkouts, files already in the
+operating system's Trash, and previously downloaded packages in shared pip caches are not deleted.
+Logical file sizes are not a measurement of actual disk space reclaimed. For an environment previously moved to macOS
 Trash, open Trash and use Command-Shift-Period to show hidden files. Remove only the identified
 Scratchpad environment. To inspect the shared cache separately, use `python -m pip cache info`.
 
@@ -106,11 +106,25 @@ On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`. Installed com
 
 ## Initialize a workspace
 
-Initialize a personal workspace with one complete `INDEX.md`:
+Choose an existing folder for your notes, separate from the application checkout if you want
+one central workspace for several repositories. Create the folder first. For example, on macOS
+or Linux:
+
+```sh
+mkdir -p "$HOME/scratchpad-notes"
+python run.py cli --root "$HOME/scratchpad-notes" init --preset personal
+```
+
+The `personal` preset maintains one complete `INDEX.md`. To open the same workspace in Qt
+or in the browser, pass its path to either launcher:
 
 ```console
-scratchpad init --preset personal
+python run.py gui --root /path/to/scratchpad-notes
+python run.py web --root /path/to/scratchpad-notes
 ```
+
+The other guides use the installed `scratchpad` command. If you have not activated an
+environment containing it, use `python run.py cli` in its place, with the intended workspace root.
 
 Other presets are:
 
@@ -131,9 +145,13 @@ The installed CLI uses this precedence:
 3. current directory.
 
 The compatibility wrapper at `scripts/capture.py` uses its repository root as the final fallback.
-The desktop app uses explicit `--root`, the environment variable, a remembered valid root, an
-already initialized current directory, then a native chooser. A directory containing only an
-ordinary markerless README is not treated as initialized.
+The desktop app tries explicit `--root`, then `SCRATCHPAD_ROOT`, then a remembered initialized
+root, an already initialized current directory, and finally a native chooser. A directory
+containing only an ordinary markerless README is not treated as initialized by automatic discovery.
+The browser launcher uses explicit `--root` or its current directory; it does not currently use
+`SCRATCHPAD_ROOT` or the desktop's remembered root. Pass the same explicit path to each interface
+when you want to share a workspace. The repository bootstrap runs commands from its checkout,
+so an omitted root may refer to the checkout itself.
 
 ```console
 export SCRATCHPAD_ROOT="$HOME/notes"

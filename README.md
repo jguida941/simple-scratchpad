@@ -2,10 +2,13 @@
 
 [![CI](https://github.com/jguida941/simple-scratchpad/actions/workflows/ci.yml/badge.svg)](https://github.com/jguida941/simple-scratchpad/actions/workflows/ci.yml)
 
-Keep notes, tasks, code snippets, and research for all your projects in one place.
-Simple Scratchpad lets you capture and search your work, automatically build linked
-Markdown indexes, and publish selected notes to different GitHub repositories through
-reviewed draft pull requests.
+Simple Scratchpad is a local workspace for managing notes, tasks, code snippets, and
+research across multiple projects. Capture and search everything in one place, generate
+Markdown indexes, and publish selected files to different GitHub repositories.
+
+Each saved destination can maintain its own README or catalog, with separate sections
+for your note categories. Review the combined changes in a draft pull request before
+they reach the destination branch.
 
 Use the desktop app, local browser interface, or command line. Your notes are ordinary
 Markdown and plain-text files that remain readable without Scratchpad.
@@ -19,16 +22,12 @@ you have an idea, capture it in Scratchpad and choose where it belongs.
 
 - **Capture and organize**: keep project notes, tasks, snippets, and research in a
   searchable workspace.
-- **Build indexes**: maintain an `INDEX.md`, filtered catalogs, or an index inside
-  an existing README without changing its handwritten content.
-- **Publish to GitHub**: select a saved repository, branch, and folder, review the
-  changes, then create a draft pull request. Your original notes stay in place.
+- **Build indexes**: maintain a local `INDEX.md`, filtered catalogs, or a generated
+  section inside an existing README.
+- **Publish to GitHub**: select a saved destination, optionally update its index,
+  and create a reviewed draft PR. Your original notes stay in place.
 
-[Catalogs and README indexes](docs/catalogs.md) · [GitHub publishing](docs/github-promotions.md)
-
-Indexes can be generated locally or updated in a destination repository as part of the
-reviewed pull request. Destination settings can preserve note categories and group the
-generated index by category.
+[Catalogs and README indexes](docs/catalogs.md) · [GitHub publishing and recovery](docs/github-promotions.md)
 
 ## Install and start
 
@@ -40,9 +39,9 @@ cd simple-scratchpad
 python run.py
 ```
 
-The bootstrap sets up a local virtual environment and opens the desktop app. To inspect or
-remove installed dependencies, use `python run.py status` or `python run.py uninstall`
-(add `--yes` after reviewing the removal preview). See the installation guide for options.
+The bootstrap creates or reuses a checkout-local virtual environment. Use
+`python run.py status` to inspect it and `python run.py uninstall` to preview dependency
+removal. See [installation and cleanup](docs/installation.md#inspect-and-reclaim-dependency-storage).
 
 | Interface | Launch |
 | --- | --- |
@@ -58,7 +57,7 @@ remove installed dependencies, use `python run.py status` or `python run.py unin
 - [CLI reference](docs/cli.md): commands, scripting, and automation.
 - [Configuration](docs/configuration.md): workspace presets, templates, modes, and destinations.
 - [Catalogs and indexes](docs/catalogs.md): generated Markdown indexes, filters, and README ownership.
-- [GitHub publishing](docs/github-promotions.md): destination setup, exact previews, and draft PRs.
+- [GitHub publishing](docs/github-promotions.md): destination setup, category indexes, and recovery.
 - [Troubleshooting](docs/troubleshooting.md): diagnostics and recovery.
 - [Development](docs/development.md): architecture, safety guarantees, tests, and CI.
 
