@@ -329,4 +329,5 @@ class GitHubDestinationDialog(QtWidgets.QDialog):
             str(self.repository.currentData()),
             str(self.directory.currentData() or ""),
             self.branch.currentText().strip(),
+            **(self._initial.catalog_fields() if self._initial else {}),
         )

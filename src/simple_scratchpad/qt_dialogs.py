@@ -427,6 +427,9 @@ class SettingsDialog(QtWidgets.QDialog):
                     destination.base_branch or "",
                 ],
             )
+            self.destinations.item(self.destinations.rowCount() - 1, 0).setData(
+                QtCore.Qt.UserRole, destination.catalog_fields()
+            )
         self._clear_table_selection(self.destinations)
         layout.addWidget(self.destinations, 1)
         destination_buttons = QtWidgets.QHBoxLayout()
@@ -506,6 +509,7 @@ class SettingsDialog(QtWidgets.QDialog):
             ],
         )
         row = self.destinations.rowCount() - 1
+        self.destinations.item(row, 0).setData(QtCore.Qt.UserRole, destination.catalog_fields())
         self.destinations.setCurrentCell(row, 0)
         self._preferred_destination_name = destination.name
 
@@ -544,15 +548,19 @@ class SettingsDialog(QtWidgets.QDialog):
                 destination.base_branch or "",
             ],
         )
+        self.destinations.item(row, 0).setData(QtCore.Qt.UserRole, destination.catalog_fields())
         self.destinations.setCurrentCell(row, 0)
         self._preferred_destination_name = destination.name
 
     def _destination_from_row(self, row: int) -> GitHubDestination:
+        item = self.destinations.item(row, 0)
+        fields = item.data(QtCore.Qt.UserRole) if item else None
         return GitHubDestination(
             self._cell(self.destinations, row, 0),
             self._cell(self.destinations, row, 1),
             self._cell(self.destinations, row, 2),
             self._cell(self.destinations, row, 3) or None,
+            **(fields or {}),
         )
 
     def preferred_destination_name(self) -> str | None:
@@ -636,12 +644,7 @@ class SettingsDialog(QtWidgets.QDialog):
             self.store.save_raw(self.raw_editor.toPlainText())
             return
         destinations = [
-            GitHubDestination(
-                self._cell(self.destinations, row, 0),
-                self._cell(self.destinations, row, 1),
-                self._cell(self.destinations, row, 2),
-                self._cell(self.destinations, row, 3) or None,
-            )
+            self._destination_from_row(row)
             for row in range(self.destinations.rowCount())
         ]
         projections = [

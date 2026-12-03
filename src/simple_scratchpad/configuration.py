@@ -103,12 +103,7 @@ class ScratchpadConfig:
     def destinations(self) -> tuple[GitHubDestination, ...]:
         values = self.data.get("github", {}).get("destinations", [])
         return tuple(
-            GitHubDestination(
-                name=str(item["name"]),
-                repository=str(item["repository"]),
-                directory=str(item.get("directory", "")).strip("/"),
-                base_branch=str(item["base_branch"]) if item.get("base_branch") else None,
-            )
+            GitHubDestination.from_mapping(item)
             for item in values
         )
 
@@ -231,6 +226,10 @@ class ConfigStore:
             branch = destination.get("base_branch")
             if branch is not None and (not isinstance(branch, str) or not branch.strip() or ".." in branch):
                 raise ConfigurationError("GitHub base_branch must be a safe non-empty branch name")
+            try:
+                GitHubDestination.from_mapping(destination)
+            except (TypeError, ValueError) as exc:
+                raise ConfigurationError(str(exc)) from exc
 
         projection_ids: set[str] = set()
         projections = data.get("projections", [])
@@ -440,6 +439,7 @@ class ConfigStore:
         ]
         if destination.base_branch:
             block.append(f"base_branch = {dump_value(destination.base_branch)}")
+        block.extend(f"{key} = {dump_value(value)}" for key, value in destination.catalog_fields().items())
         separator = "" if self.raw().endswith("\n\n") else "\n"
         rendered_block = "\n".join(block)
         self._save_text(f"{self.raw()}{separator}{rendered_block}\n")
@@ -517,6 +517,7 @@ class ConfigStore:
             ]
             if destination.base_branch:
                 values.append(("base_branch", destination.base_branch))
+            values.extend(destination.catalog_fields().items())
             blocks.append(
                 "\n".join(
                     ["[[github.destinations]]", *[f"{key} = {dump_value(value)}" for key, value in values]]

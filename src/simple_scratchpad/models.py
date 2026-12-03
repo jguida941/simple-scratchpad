@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+import re
 from typing import Any
 
 
@@ -88,6 +89,60 @@ class GitHubDestination:
     repository: str
     directory: str = ""
     base_branch: str | None = None
+    catalog_path: str | None = None
+    catalog_marker: str = "scratchpad"
+    catalog_create: bool = False
+    catalog_format: str = "both"
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.catalog_create, bool):
+            raise ValueError("catalog_create must be a boolean")
+        if self.catalog_format not in {"both", "markdown", "text"}:
+            raise ValueError("catalog_format must be both, markdown, or text")
+        if not isinstance(self.catalog_marker, str) or not re.fullmatch(
+            r"[A-Za-z0-9._-]+", self.catalog_marker
+        ):
+            raise ValueError("catalog_marker must be a safe marker ID")
+        if self.catalog_path is None:
+            if self.catalog_create:
+                raise ValueError("catalog_create requires a catalog_path")
+            return
+        if not isinstance(self.catalog_path, str):
+            raise ValueError("catalog_path must be a repository-relative Markdown path")
+        path = PurePosixPath(self.catalog_path)
+        if (
+            path.is_absolute()
+            or path.as_posix() != self.catalog_path
+            or path.suffix.lower() != ".md"
+            or any(part.startswith(".") for part in path.parts)
+            or any(char in self.catalog_path for char in ("\\", ":", "\r", "\n", "\x00"))
+        ):
+            raise ValueError("catalog_path must be a non-hidden repository-relative Markdown path")
+        if self.catalog_marker == "legacy-readme" and self.catalog_path != "README.md":
+            raise ValueError("legacy-readme markers are only supported in README.md")
+
+    @classmethod
+    def from_mapping(cls, item: dict[str, Any]) -> "GitHubDestination":
+        return cls(
+            str(item["name"]),
+            str(item["repository"]),
+            str(item.get("directory", "")).strip("/"),
+            str(item["base_branch"]) if item.get("base_branch") else None,
+            item.get("catalog_path") or None,
+            item.get("catalog_marker", "scratchpad"),
+            item.get("catalog_create", False),
+            item.get("catalog_format", "both"),
+        )
+
+    def catalog_fields(self) -> dict[str, Any]:
+        if self.catalog_path is None:
+            return {}
+        return {
+            "catalog_path": self.catalog_path,
+            "catalog_marker": self.catalog_marker,
+            "catalog_create": self.catalog_create,
+            "catalog_format": self.catalog_format,
+        }
 
 
 @dataclass(frozen=True)
@@ -110,3 +165,4 @@ class PromotionPlan:
     branch: str | None = None
     pull_request_url: str | None = None
     preview_base_branch: str | None = None
+    preview_tree: str | None = None

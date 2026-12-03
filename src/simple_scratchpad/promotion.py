@@ -14,6 +14,7 @@ import uuid
 from typing import Callable, Iterable
 
 from .application import ScratchpadApplication
+from .destination_catalog import CatalogError, catalog_bytes, checkout_path
 from .external_process import run_external
 from .io_utils import atomic_write_bytes, atomic_write_text
 from .models import GitHubDestination, PromotionFile, PromotionPlan
@@ -57,6 +58,7 @@ class PromotionService:
         }
         if plan.destination.base_branch:
             destination["base_branch"] = plan.destination.base_branch
+        destination.update(plan.destination.catalog_fields())
         document = {
             "schema": PROMOTION_SCHEMA,
             "id": plan.id,
@@ -75,6 +77,8 @@ class PromotionService:
             document["preview_sha256"] = plan.preview_sha256
         if plan.preview_base_branch:
             document["preview_base_branch"] = plan.preview_base_branch
+        if plan.preview_tree:
+            document["preview_tree"] = plan.preview_tree
         files: list[dict[str, str]] = []
         for item in plan.files:
             files.append(
@@ -99,6 +103,8 @@ class PromotionService:
         pure_directory = PurePosixPath(target_directory)
         if pure_directory.is_absolute() or ".." in pure_directory.parts:
             raise PromotionError("promotion directory must stay inside the destination repository")
+        if destination.catalog_path is not None and target_directory != destination.directory:
+            raise PromotionError("catalog-enabled destinations must use their configured note directory")
         artifacts = [self.application.artifact(path) for path in paths]
         if not artifacts:
             raise PromotionError("at least one artifact is required")
@@ -110,8 +116,13 @@ class PromotionService:
         try:
             for artifact in artifacts:
                 target = Path(*(pure_directory.parts + (artifact.path.name,))) if target_directory else Path(artifact.path.name)
-                if target in target_paths:
+                if any(item.as_posix().casefold() == target.as_posix().casefold() for item in target_paths):
                     raise PromotionError(f"multiple artifacts would overwrite {target.as_posix()} in the destination")
+                if (
+                    destination.catalog_path is not None
+                    and target.as_posix().casefold() == destination.catalog_path.casefold()
+                ):
+                    raise PromotionError("a promoted note collides with the destination catalog")
                 target_paths.add(target)
                 data = (self.application.root / artifact.path).read_bytes()
                 digest = hashlib.sha256(data).hexdigest()
@@ -141,12 +152,7 @@ class PromotionService:
             destination = raw["destination"]
             return PromotionPlan(
                 identity,
-                GitHubDestination(
-                    str(destination["name"]),
-                    str(destination["repository"]),
-                    str(destination.get("directory", "")),
-                    str(destination["base_branch"]) if destination.get("base_branch") else None,
-                ),
+                GitHubDestination.from_mapping(destination),
                 str(raw["source_revision"]),
                 tuple(
                     PromotionFile(Path(item["source_path"]), Path(item["target_path"]), str(item["sha256"]))
@@ -161,6 +167,7 @@ class PromotionService:
                 preview_base_branch=(
                     str(raw["preview_base_branch"]) if raw.get("preview_base_branch") else None
                 ),
+                preview_tree=str(raw["preview_tree"]) if raw.get("preview_tree") else None,
             )
         except PromotionError:
             raise
@@ -209,7 +216,7 @@ class PromotionService:
         *,
         shallow: bool = False,
     ) -> str:
-        options: list[str] = []
+        options: list[str] = ["--config", "core.autocrlf=false"]
         if branch is not None:
             options.extend(["--branch", branch])
         if shallow:
@@ -223,15 +230,85 @@ class PromotionService:
             raise PromotionError("could not check out the intended destination base branch")
         return actual
 
+    def _stage_catalog_promotion(self, plan: PromotionPlan, checkout: Path) -> tuple[str, str]:
+        """Review the actual staged Git tree, not a text-only approximation of it."""
+        self._verify_sources(plan)
+        if plan.destination.catalog_path is None:
+            raise PromotionError("destination catalog is not enabled")
+        if self.application.config.load().destination(plan.destination.name) != plan.destination:
+            raise PromotionError("destination settings changed; prepare a new promotion")
+
+        def blob_hash(path: Path) -> str:
+            return self._run(
+                ["git", "hash-object", "--no-filters", "--", path.as_posix()], cwd=checkout
+            ).stdout.strip()
+
+        def verify_base_file(relative: Path) -> None:
+            expected = self._run(
+                ["git", "rev-parse", f"HEAD:{relative.as_posix()}"], cwd=checkout
+            ).stdout.strip()
+            if blob_hash(relative) != expected:
+                raise PromotionError(f"checkout bytes differ from the base blob: {relative.as_posix()}")
+
+        try:
+            catalog = Path(plan.destination.catalog_path)
+            targets = [item.target_path for item in plan.files]
+            paths = [*targets, catalog]
+            if len({path.as_posix().casefold() for path in paths}) != len(paths):
+                raise CatalogError("a promoted note collides with the destination catalog")
+            for path in paths:
+                target = checkout_path(checkout, path)
+                if target.exists():
+                    verify_base_file(path)
+            for item in plan.files:
+                target = checkout_path(checkout, item.target_path)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(self._directory(plan.id) / "files" / item.target_path, target)
+            body = catalog_bytes(
+                checkout, plan.destination,
+                promoted=set(targets), verify_existing=verify_base_file,
+            )
+            target = checkout_path(checkout, catalog)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            atomic_write_bytes(target, body)
+        except (CatalogError, UnicodeError, OSError, ValueError) as exc:
+            raise PromotionError(f"destination catalog refused: {exc}") from exc
+
+        self._run(
+            ["git", "--literal-pathspecs", "add", "--", *[path.as_posix() for path in paths]],
+            cwd=checkout,
+        )
+        for path in paths:
+            staged = self._run(
+                ["git", "rev-parse", f":{path.as_posix()}"], cwd=checkout
+            ).stdout.strip()
+            if blob_hash(path) != staged:
+                raise PromotionError(f"Git filters changed the staged bytes: {path.as_posix()}")
+        tree = self._run(["git", "write-tree"], cwd=checkout).stdout.strip()
+        diff = self._run(
+            [
+                "git", "diff", "--cached", "--binary", "--full-index",
+                "--no-ext-diff", "--no-textconv", "--no-renames", "--no-color", "HEAD",
+            ],
+            cwd=checkout,
+        ).stdout
+        return diff or "No content changes.\n", tree
+
     def preview(self, identity: str) -> str:
         plan = self.read(identity)
+        if plan.state == "submitted":
+            raise PromotionError("a submitted promotion cannot be previewed again")
+        tree = None
         with tempfile.TemporaryDirectory(prefix="scratchpad-promotion-preview-") as raw:
             checkout = Path(raw) / "target"
             base_branch = self._clone_base(
                 plan.destination.repository, checkout, plan.destination.base_branch, shallow=True
             )
             base_revision = self._run(["git", "rev-parse", "HEAD"], cwd=checkout).stdout.strip()
-            diff = self.render_diff(plan, checkout)
+            if plan.destination.catalog_path is not None:
+                diff, tree = self._stage_catalog_promotion(plan, checkout)
+            else:
+                diff = self.render_diff(plan, checkout)
         digest = hashlib.sha256(diff.encode("utf-8")).hexdigest()
         atomic_write_text(self._directory(plan.id) / "preview.diff", diff)
         previewed = replace(
@@ -240,6 +317,7 @@ class PromotionService:
             base_revision=base_revision,
             preview_sha256=digest,
             preview_base_branch=base_branch,
+            preview_tree=tree,
         )
         self._write_manifest(previewed)
         return diff
@@ -269,20 +347,39 @@ class PromotionService:
             current_revision = self._run(["git", "rev-parse", "HEAD"], cwd=checkout).stdout.strip()
             if current_revision != plan.base_revision:
                 raise PromotionError("the destination changed after preview; prepare a new exact preview")
-            current_diff = self.render_diff(plan, checkout)
+            catalog_enabled = plan.destination.catalog_path is not None
+            if catalog_enabled:
+                if not plan.preview_tree:
+                    raise PromotionError("preview the destination catalog and staged tree before submitting")
+                current_diff, current_tree = self._stage_catalog_promotion(plan, checkout)
+                if current_tree != plan.preview_tree:
+                    raise PromotionError("the exact staged tree changed after preview")
+            else:
+                current_diff = self.render_diff(plan, checkout)
             if hashlib.sha256(current_diff.encode("utf-8")).hexdigest() != plan.preview_sha256:
                 raise PromotionError("the exact destination diff changed after preview")
             branch = f"scratchpad/{plan.id}"
             self._run(["git", "checkout", "-b", branch], cwd=checkout)
-            for item in plan.files:
-                target = checkout / item.target_path
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(self._directory(plan.id) / "files" / item.target_path, target)
-            self._run(["git", "add", *[item.target_path.as_posix() for item in plan.files]], cwd=checkout)
+            if not catalog_enabled:
+                for item in plan.files:
+                    target = checkout / item.target_path
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(self._directory(plan.id) / "files" / item.target_path, target)
+                self._run(["git", "add", *[item.target_path.as_posix() for item in plan.files]], cwd=checkout)
             status = self._run(["git", "status", "--porcelain"], cwd=checkout).stdout
             if not status.strip():
                 raise PromotionError("destination already contains the planned bytes; no pull request is needed")
             self._run(["git", "commit", "-m", f"docs: promote Scratchpad material ({plan.id})"], cwd=checkout)
+            if catalog_enabled:
+                committed = self._run(["git", "rev-parse", "HEAD^{tree}"], cwd=checkout).stdout.strip()
+                if committed != plan.preview_tree:
+                    raise PromotionError("the committed tree differs from the reviewed staged tree")
+                remote = self._run(
+                    ["git", "ls-remote", "--heads", "origin", f"refs/heads/{base_branch}"],
+                    cwd=checkout,
+                ).stdout.split()
+                if not remote or remote[0] != plan.base_revision:
+                    raise PromotionError("the destination changed after preview; prepare a new exact preview")
             self._run(["git", "push", "-u", "origin", branch], cwd=checkout)
             result = self._run([
                 "gh", "pr", "create", "--draft", "--repo", plan.destination.repository,

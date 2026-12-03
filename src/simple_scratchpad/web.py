@@ -196,12 +196,7 @@ def create_web_app(root: str | Path) -> Starlette:
             ),
             font_scale=float(data["appearance"]["font_scale"]),
             destinations=tuple(
-                GitHubDestination(
-                    str(item["name"]),
-                    str(item["repository"]),
-                    str(item.get("directory", "")),
-                    str(item["base_branch"]) if item.get("base_branch") else None,
-                )
+                GitHubDestination.from_mapping(item)
                 for item in data.get("destinations", [])
             ),
             projections=tuple(
