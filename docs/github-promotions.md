@@ -29,6 +29,35 @@ as `saved name — OWNER/REPO/folder` so similarly named targets cannot be confu
 
 ![GitHub publication view with a saved repository, selected workspace notes, and exact-diff area](images/gui-github.png)
 
+## Destination README and catalog indexes
+
+Leave the catalog file empty to keep the original notes-only behavior. To maintain an index
+in the destination repository, edit its saved destination in desktop Settings or local web
+Settings. Select a Markdown file such as `README.md` or `docs/INDEX.md`, choose a marker
+ID, and choose whether to include Markdown, plain text, or both. Turn on **Allow creating
+a new managed index block** only when you want Scratchpad to append its own block to a
+file that does not already have the selected markers.
+
+For the CLI, configure the same options when adding a destination:
+
+```console
+scratchpad config destination add work owner/project --directory docs/notes \
+  --base-branch develop --catalog-path README.md --catalog-marker project-notes \
+  --catalog-format both --catalog-create
+```
+
+The index scans the configured destination note directory after applying the selected
+files. It includes eligible existing and newly published notes, excludes hidden paths,
+generated indexes, and standard project control documents, and creates links relative
+to the destination catalog. The local workspace and its own indexes stay independent.
+For a README that already uses the legacy Scratchpad index markers, use marker ID
+`legacy-readme` with `README.md`.
+
+Preview shows the actual Git staged diff for both notes and the catalog. Submission
+rebuilds and checks the same staged tree against the reviewed branch and revision.
+If the destination settings, branch, source bytes, or staged tree changed, prepare or
+preview again. Nothing is pushed when the combined changes are empty.
+
 ## Reviewed workflow
 
 Prepare a recoverable bundle:

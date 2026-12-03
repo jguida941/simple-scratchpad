@@ -115,6 +115,14 @@ repository or folder. The desktop chooser requires an explicit folder selection,
 explicit **Repository root** choice, and can edit existing destinations with the same API-backed
 controls. Authentication remains owned by the GitHub CLI; secrets never enter this file.
 
+### Optional destination catalogs
+
+In a GitHub destination table, set `catalog_path` to a repository-relative Markdown file,
+`catalog_marker` to the owned marker ID (default `scratchpad`), `catalog_format` to `both`,
+`markdown`, or `text`, and `catalog_create = true` only to allow creating a new owned block.
+Omit `catalog_path` to disable remote index updates. The destination's configured note directory
+is the scan scope. See [Destination README and catalog indexes](github-promotions.md) for examples.
+
 ## Catalog projections
 
 ```console

@@ -101,7 +101,11 @@ class PromotionService:
         destination = self.application.config.load().destination(destination_name)
         target_directory = destination.directory if directory is None else directory.strip("/")
         pure_directory = PurePosixPath(target_directory)
-        if pure_directory.is_absolute() or ".." in pure_directory.parts:
+        if (
+            pure_directory.is_absolute()
+            or any(part.startswith(".") for part in pure_directory.parts)
+            or any(char in target_directory for char in ("\\", ":", "\r", "\n", "\x00"))
+        ):
             raise PromotionError("promotion directory must stay inside the destination repository")
         if destination.catalog_path is not None and target_directory != destination.directory:
             raise PromotionError("catalog-enabled destinations must use their configured note directory")
@@ -244,6 +248,12 @@ class PromotionService:
             ).stdout.strip()
 
         def verify_base_file(relative: Path) -> None:
+            entry = self._run(
+                ["git", "--literal-pathspecs", "ls-tree", "HEAD", "--", relative.as_posix()],
+                cwd=checkout,
+            ).stdout
+            if not entry.startswith(("100644 blob ", "100755 blob ")):
+                raise PromotionError(f"destination path is not a tracked regular file: {relative.as_posix()}")
             expected = self._run(
                 ["git", "rev-parse", f"HEAD:{relative.as_posix()}"], cwd=checkout
             ).stdout.strip()
