@@ -51,6 +51,7 @@ export class WorkbenchRenderer {
 
     workspace(workspace, activeMode) {
         this.nodes.workspaceName.textContent = workspace.root_name;
+        this.nodes.workspaceName.title = workspace.root_name;
         this.nodes.modes.replaceChildren();
 
         for (const mode of workspace.modes) {
@@ -59,6 +60,7 @@ export class WorkbenchRenderer {
             button.className = 'mode-button';
             button.type = 'button';
             button.dataset.mode = mode.id;
+            button.title = mode.description || mode.label;
             button.setAttribute('aria-current', mode.id === activeMode ? 'page' : 'false');
             button.append(label);
             this.nodes.modes.append(button);
@@ -118,7 +120,8 @@ export class WorkbenchRenderer {
     collection(state) {
         this.nodes.artifactList.replaceChildren();
         this.nodes.collectionMessage.textContent = state.collectionMessage;
-        const noun = state.artifacts.length === 1 ? 'note' : 'notes';
+        const singular = state.activeMode === 'all' ? 'file' : 'note';
+        const noun = state.artifacts.length === 1 ? singular : `${singular}s`;
         this.nodes.resultSummary.textContent = `${state.artifacts.length} ${noun}`;
 
         for (const artifact of state.artifacts) {
@@ -128,6 +131,7 @@ export class WorkbenchRenderer {
             button.className = 'artifact-item';
             button.type = 'button';
             button.dataset.path = artifact.path;
+            button.title = `${artifact.title}\n${artifact.path}`;
             button.setAttribute('role', 'option');
             button.setAttribute(
                 'aria-selected',
@@ -160,6 +164,7 @@ export class WorkbenchRenderer {
             this.nodes.kindBadge.textContent = 'No selection';
             this.nodes.title.value = '';
             this.nodes.content.value = '';
+            delete this.nodes.content.dataset.kind;
             this.nodes.status.value = 'inbox';
             this.nodes.tags.value = '';
             this.nodes.saveState.textContent = 'Nothing selected';
@@ -172,6 +177,7 @@ export class WorkbenchRenderer {
         this.nodes.kindBadge.textContent = artifact.kind;
         this.nodes.title.value = artifact.title;
         this.nodes.content.value = artifact.content;
+        this.nodes.content.dataset.kind = artifact.kind;
         this.nodes.status.value = artifact.status;
         this.nodes.tags.value = artifact.tags.join(', ');
         this.nodes.previewTab.disabled = artifact.format !== 'markdown';

@@ -19,7 +19,7 @@ except ImportError as exc:  # pragma: no cover - base-wheel contract
 from . import __version__
 from .application import ContentConflict, ScratchpadApplication
 from .desktop_commands import SHORTCUT_COMMANDS
-from .mode_catalog import available_mode_options, mode_definitions
+from .mode_catalog import available_mode_options, navigation_definitions
 from .models import ArtifactDraft, ArtifactKind, GitHubDestination, Projection
 from .promotion import PromotionService
 
@@ -102,7 +102,7 @@ def create_web_app(root: str | Path) -> Starlette:
             "version": __version__,
             "root_name": application.root.name,
             "default_mode": str(config.data["workspace"]["default_mode"]),
-            "modes": [item.as_dict() for item in mode_definitions(config.enabled_modes)],
+            "modes": [item.as_dict() for item in navigation_definitions(config.enabled_modes)],
             "categories": list(config.categories),
             "destinations": [item.__dict__ for item in config.destinations],
             "appearance": dict(config.data["appearance"]),

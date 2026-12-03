@@ -41,7 +41,6 @@
     --type-editor: calc(1.0625rem * var(--editor-scale));
     --line-body: 1.5;
     --measure-prose: 76ch;
-    --measure-editor: 78ch;
     --measure-workbench: 100%;
     --measure-library: 16.5rem;
     --target-min: 44px;
@@ -313,16 +312,21 @@ textarea:disabled {
 
 .library-orientation {
     display: flex;
+    flex-direction: column;
     align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-3);
+    gap: var(--space-2);
     padding: var(--space-4);
     border-block-end: 1px solid var(--hairline);
 }
 
+.library-orientation > div {
+    width: 100%;
+    min-width: 0;
+}
+
 .library-orientation strong {
     display: block;
-    max-width: 12rem;
+    max-width: 100%;
     overflow: hidden;
     color: var(--ink-strong);
     font-size: var(--type-region);
@@ -349,6 +353,7 @@ textarea:disabled {
 }
 
 .status-dot {
+    flex: 0 0 var(--space-2);
     width: var(--space-2);
     height: var(--space-2);
     border-radius: 50%;
@@ -663,20 +668,34 @@ textarea {
 }
 
 .content-editor {
+    flex: 1 1 auto;
     width: 100%;
-    max-width: var(--measure-editor);
+    min-width: 0;
     height: 100%;
     min-height: 0;
-    margin: 0 auto;
+    margin: 0;
     padding: var(--space-8) var(--space-6) var(--space-12);
     resize: none;
     border: 0;
     border-radius: 0;
     background: var(--transparent);
     color: var(--ink);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-family: inherit;
     font-size: var(--type-editor);
     line-height: 1.65;
+}
+
+.content-editor[data-kind='snippet'] {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.content-editor:focus {
+    outline: none;
+}
+
+.editor-stage:focus-within {
+    border-color: var(--focus);
+    box-shadow: inset 0 0 0 1px var(--focus);
 }
 
 .preview-content {
@@ -924,7 +943,7 @@ dialog::backdrop {
 
 .settings-panel {
     flex: 1 1 auto;
-    min-height: 22rem;
+    min-height: 0;
     padding: var(--space-2) var(--space-1) var(--space-4);
     overflow: auto;
 }
@@ -996,14 +1015,23 @@ dialog::backdrop {
     border-block-end: 1px solid var(--hairline);
 }
 
-.destination-row {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+.destination-row,
+.projection-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.projection-row {
-    grid-template-columns:
-        repeat(2, minmax(8rem, 1fr)) minmax(7rem, 0.7fr) repeat(3, minmax(8rem, 1fr))
-        auto;
+.settings-row .field-group {
+    min-width: 0;
+}
+
+.settings-row input,
+.settings-row select {
+    width: 100%;
+    min-width: 0;
+}
+
+.settings-row > button {
+    justify-self: start;
 }
 
 .config-editor {

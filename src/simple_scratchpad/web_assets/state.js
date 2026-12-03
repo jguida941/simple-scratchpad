@@ -37,7 +37,7 @@ export class WorkspaceState {
     setArtifacts(artifacts) {
         this.artifacts = artifacts;
         this.collectionState = artifacts.length ? 'ready' : 'empty';
-        this.collectionMessage = artifacts.length ? '' : 'No notes match this view.';
+        this.collectionMessage = artifacts.length ? '' : 'No files match this view.';
 
         if (this.current) {
             const refreshed = artifacts.find((artifact) => artifact.path === this.current.path);

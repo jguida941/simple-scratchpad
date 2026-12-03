@@ -188,8 +188,7 @@ class WorkbenchController {
         const definition = this.state.modeDefinition();
 
         if (definition?.view !== 'artifacts') {
-            const firstArtifactMode = this.state.workspace.modes.find((mode) => mode.artifact_kind);
-            this.state.activeMode = firstArtifactMode?.id || this.state.activeMode;
+            this.state.activeMode = 'all';
             this.state.clearArtifact();
             this.renderer.mode(this.state.activeMode, this.state.modeDefinition());
             this.renderer.editor(this.state);
@@ -556,9 +555,11 @@ class WorkbenchController {
 
     openNewDialog() {
         const dialog = document.getElementById('newDialog');
+        const selectableModes = this.state.workspace.modes.filter((mode) => mode.artifact_kind);
+        const fallback = selectableModes.find((mode) => mode.id === 'notes') || selectableModes[0];
         document.getElementById('newMode').value = this.state.modeDefinition()?.artifact_kind
             ? this.state.activeMode
-            : 'notes';
+            : fallback?.id || '';
         this.updateNewModeFields();
         dialog.showModal();
         document.getElementById('newTitle').focus();
