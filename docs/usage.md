@@ -4,6 +4,14 @@ The terminal, desktop app, and local web workbench are adapters over the same ap
 An artifact created in one appears in the others after refresh; storage and safety behavior do not
 change with the interface.
 
+## Where your files live
+
+The Markdown or plain-text artifact is the source of truth and can be opened in any text editor.
+Structured metadata, copied attachments, configuration backups, recoverable trash, and promotion
+bundles are stored under `.scratchpad/`. Managed paths stay inside the selected workspace root;
+moves and restores never overwrite an existing target. For catalog ownership and recovery rules,
+see [Catalogs and projections](catalogs.md) and [Troubleshooting](troubleshooting.md).
+
 ## Capture from the terminal
 
 With no arguments, `scratchpad` starts the same interactive capture flow as `scratchpad add`:
@@ -42,6 +50,13 @@ printf 'Dominators reveal natural loops.\n' | scratchpad add \
 ## Use structured modes
 
 Modes add metadata without replacing the portable source file.
+
+| Mode | Added structure |
+| --- | --- |
+| Notes | Categories, tags, status, course, destination hint |
+| Tasks | Priority, due date, status |
+| Code snippets | Language, source, related path |
+| Research | Question, sources, related project |
 
 ```console
 scratchpad add --kind task --format text --category tasks \
