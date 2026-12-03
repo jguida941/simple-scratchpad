@@ -8,13 +8,19 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
+import shutil
+import stat
 import subprocess
+import tempfile
 import sys
 from datetime import datetime, timezone
 
 ROOT = Path(__file__).resolve().parent
 VENV = ROOT / ".venv"
 FINGERPRINT = VENV / ".scratchpad-fingerprint.json"
+EXTRAS = ("gui", "gui-test", "web", "test")
+QUARANTINE_NAME = re.compile(r"\.venv\.quarantine-\d{8}T\d{6}Z(?:-\d+)?")
 
 
 def venv_python() -> Path:
@@ -23,62 +29,248 @@ def venv_python() -> Path:
 
 def desired_fingerprint(extras: tuple[str, ...]) -> dict[str, object]:
     return {
-        "schema": 1,
-        "bootstrap_python": str(Path(sys.executable).resolve()),
+        "schema": 2,
+        "project_root": str(ROOT.resolve()),
+        "bootstrap_python": bootstrap_python(),
         "python": platform.python_version(),
         "platform": platform.platform(),
-        "extras": list(extras),
+        "extras": sorted(set(extras)),
         "pyproject_sha256": hashlib.sha256((ROOT / "pyproject.toml").read_bytes()).hexdigest(),
     }
 
 
-def environment_usable() -> bool:
-    python = venv_python()
-    if not python.is_file():
-        return False
-    result = subprocess.run(
-        [str(python), "-c", "import sys; raise SystemExit(0 if sys.prefix != sys.base_prefix else 1)"],
-        cwd=ROOT,
-        check=False,
+def bootstrap_python() -> str:
+    return str(Path(getattr(sys, "_base_executable", sys.executable)).resolve())
+
+
+def _linked(path: Path) -> bool:
+    info = path.lstat()
+    return stat.S_ISLNK(info.st_mode) or bool(
+        getattr(info, "st_file_attributes", 0)
+        & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
     )
-    return result.returncode == 0
+
+
+def _require_local_directory(path: Path) -> None:
+    if path.parent != ROOT or _linked(path) or not path.is_dir():
+        raise ValueError(f"Refusing linked or non-directory environment path: {path}")
+
+
+def _regular_file(path: Path) -> bool:
+    return path.is_file() and not _linked(path)
+
+
+def _refuse_running_from(path: Path) -> None:
+    if any(
+        candidate.resolve().is_relative_to(path.resolve())
+        for candidate in (Path(sys.prefix), Path.cwd())
+    ):
+        raise ValueError(f"Exit the environment and its directory before changing {path.name}.")
+
+
+def environment_usable() -> bool:
+    try:
+        _require_local_directory(VENV)
+        python = venv_python()
+        config = VENV / "pyvenv.cfg"
+        if not python.is_file() or not _regular_file(config):
+            return False
+        settings = dict(
+            (key.strip().lower(), value.strip().lower())
+            for line in config.read_text(encoding="utf-8").splitlines()
+            if "=" in line
+            for key, value in [line.split("=", 1)]
+        )
+        if settings.get("include-system-site-packages") != "false":
+            return False
+        result = subprocess.run(
+            [
+                str(python), "-I", "-c",
+                "import pathlib, platform, sys; raise SystemExit(0 if "
+                "sys.prefix != sys.base_prefix and "
+                "pathlib.Path(sys.prefix).resolve() == pathlib.Path(sys.argv[1]).resolve() "
+                "and platform.python_version() == sys.argv[2] else 1)",
+                str(VENV), platform.python_version(),
+            ],
+            cwd=ROOT, check=False,
+        )
+        return result.returncode == 0
+    except (OSError, UnicodeError, ValueError):
+        return False
+
+
+def read_fingerprint() -> dict[str, object] | None:
+    try:
+        if not _regular_file(FINGERPRINT):
+            return None
+        value = json.loads(FINGERPRINT.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def recorded_extras(fingerprint: dict[str, object] | None) -> tuple[str, ...]:
+    if fingerprint is None or fingerprint.get("schema") not in (1, 2):
+        return ()
+    values = fingerprint.get("extras")
+    if not isinstance(values, list) or not all(
+        isinstance(item, str) and item in EXTRAS for item in values
+    ):
+        return ()
+    return tuple(sorted(set(values)))
 
 
 def quarantine_environment() -> Path:
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     candidate = ROOT / f".venv.quarantine-{stamp}"
     ordinal = 2
-    while candidate.exists():
+    _require_local_directory(VENV)
+    _refuse_running_from(VENV)
+    while os.path.lexists(candidate):
         candidate = ROOT / f".venv.quarantine-{stamp}-{ordinal}"
         ordinal += 1
     VENV.rename(candidate)
-    print(f"Quarantined unusable environment at {candidate.name}")
+    print(f"Quarantined unusable or relocated environment at {candidate.name}")
+    print("Use python run.py status to inspect retained environments.")
     return candidate
 
 
+def _pip_environment() -> dict[str, str]:
+    # Do not let a pip target, prefix, or cache setting redirect this install.
+    environment = {
+        key: value for key, value in os.environ.items()
+        if not key.upper().startswith("PIP_")
+    }
+    environment["PIP_CONFIG_FILE"] = os.devnull
+    return environment
+
+
+def _write_fingerprint(value: dict[str, object]) -> None:
+    fd, name = tempfile.mkstemp(prefix=".scratchpad-fingerprint-", dir=VENV)
+    temporary = Path(name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            json.dump(value, handle, indent=2, sort_keys=True)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, FINGERPRINT)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def ensure_environment(extras: tuple[str, ...], *, refresh: bool = False) -> Path:
-    desired = desired_fingerprint(extras)
-    if VENV.exists() and not environment_usable():
-        quarantine_environment()
-    if not VENV.exists():
-        subprocess.run([sys.executable, "-m", "venv", str(VENV)], cwd=ROOT, check=True)
+    if not all(extra in EXTRAS for extra in extras):
+        raise ValueError("Unknown dependency profile")
     current = None
-    if FINGERPRINT.is_file():
-        try:
-            current = json.loads(FINGERPRINT.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            current = None
-    if refresh or current != desired:
-        suffix = f"[{','.join(extras)}]" if extras else ""
-        subprocess.run(
-            [str(venv_python()), "-m", "pip", "install", "--disable-pip-version-check", "-e", f".{suffix}"],
-            cwd=ROOT,
-            check=True,
+    if os.path.lexists(VENV):
+        _require_local_directory(VENV)
+        current = read_fingerprint()
+        relocated = (
+            current is not None and current.get("schema") == 2
+            and current.get("project_root") != str(ROOT.resolve())
         )
-        FINGERPRINT.write_text(json.dumps(desired, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        if relocated or not environment_usable():
+            quarantine_environment()
+            current = None
+    if not VENV.exists():
+        subprocess.run(
+            [bootstrap_python(), "-I", "-m", "venv", str(VENV)],
+            cwd=ROOT, check=True,
+        )
+        if not environment_usable():
+            raise ValueError("The new interpreter is not an isolated local virtual environment.")
+
+    # A front door requests a minimum dependency set, not an exclusive profile.
+    combined = tuple(sorted(set(extras) | set(recorded_extras(current))))
+    desired = desired_fingerprint(combined)
+    if refresh or current != desired:
+        # An unsuccessful install must not leave a current setup receipt.
+        FINGERPRINT.unlink(missing_ok=True)
+        suffix = f"[{','.join(combined)}]" if combined else ""
+        pip = [str(venv_python()), "-I", "-m", "pip", "--isolated"]
+        environment = _pip_environment()
+        subprocess.run(
+            [*pip, "install", "--require-virtualenv", "--no-cache-dir",
+             "--disable-pip-version-check", "-e", f".{suffix}"],
+            cwd=ROOT, env=environment, check=True,
+        )
+        subprocess.run([*pip, "check"], cwd=ROOT, env=environment, check=True)
+        _write_fingerprint(desired)
     else:
         print("Local environment is current; dependency installation skipped.")
     return venv_python()
+
+
+def environment_paths(*, quarantines_only: bool = False) -> tuple[Path, ...]:
+    return tuple(sorted(
+        (path for path in ROOT.iterdir()
+         if QUARANTINE_NAME.fullmatch(path.name)
+         or (not quarantines_only and path == VENV)),
+        key=lambda path: path.name,
+    ))
+
+
+def _managed_environment(path: Path) -> bool:
+    try:
+        _require_local_directory(path)
+        return (
+            _regular_file(path / "pyvenv.cfg")
+            or _regular_file(path / FINGERPRINT.name)
+        )
+    except (OSError, ValueError):
+        return False
+
+
+def _directory_bytes(path: Path) -> int:
+    """Count logical file bytes without traversing links or reparse points."""
+    total = 0
+    for child in path.iterdir():
+        if _linked(child):
+            continue
+        if child.is_dir():
+            total += _directory_bytes(child)
+        elif child.is_file():
+            total += child.stat().st_size
+    return total
+
+
+def environment_status(*, quarantines_only: bool = False) -> tuple[Path, ...]:
+    print(f"Checkout: {ROOT}")
+    paths = environment_paths(quarantines_only=quarantines_only)
+    if not paths:
+        print("No matching checkout-local environments.")
+    for path in paths:
+        if not _managed_environment(path):
+            print(f"  {path.name}: unrecognized or linked path; cleanup will refuse it")
+            continue
+        size = _directory_bytes(path) / (1024 * 1024)
+        print(f"  {path.name}: {size:,.1f} MiB (logical file size)")
+    if not quarantines_only and VENV in paths and _managed_environment(VENV):
+        extras = ", ".join(recorded_extras(read_fingerprint())) or "none recorded"
+        print(f"Requested extras in setup receipt: {extras}")
+        print("The receipt does not establish that no other packages are installed.")
+    print("Other checkouts and shared pip caches are outside this cleanup scope.")
+    return paths
+
+
+def clean_environments(*, confirmed: bool, quarantines_only: bool = False) -> int:
+    paths = environment_status(quarantines_only=quarantines_only)
+    if not confirmed:
+        print("Preview only. Close Scratchpad and rerun with --yes to remove these environments.")
+        return 0
+    # Validate the entire selection before deleting any directory.
+    for path in paths:
+        if not _managed_environment(path):
+            raise ValueError(f"Refusing to delete unrecognized environment: {path}")
+        _refuse_running_from(path)
+    for path in paths:
+        if not _managed_environment(path):
+            raise ValueError(f"Environment changed during cleanup: {path}")
+        shutil.rmtree(path)
+        print(f"Removed {path.name}")
+    print("Cleanup finished. Run a front door to recreate the environment when needed.")
+    return 0
 
 
 def usage() -> None:
@@ -90,7 +282,9 @@ def usage() -> None:
         "  python run.py install [--cli-only]\n"
         "  python run.py test [pytest arguments]\n"
         "  python run.py canary [--output DIR]\n"
-        "Add --refresh to force dependency reconciliation."
+        "  python run.py status\n"
+        "  python run.py clean [--quarantines-only] [--yes]\n"
+        "Add --refresh to force dependency reconciliation on an install or launch."
     )
 
 
@@ -100,12 +294,24 @@ def main(argv: list[str] | None = None) -> int:
     args = [arg for arg in args if arg != "--refresh"]
     command = (
         args.pop(0)
-        if args and args[0] in {"gui", "web", "cli", "install", "test", "canary", "help"}
+        if args and args[0] in {"gui", "web", "cli", "install", "test", "canary", "status", "clean", "help"}
         else "gui"
     )
     if command == "help":
         usage()
         return 0
+    if command == "status":
+        if args or refresh:
+            raise ValueError("status does not take arguments")
+        environment_status()
+        return 0
+    if command == "clean":
+        if refresh or any(arg not in {"--yes", "--quarantines-only"} for arg in args):
+            raise ValueError("clean accepts only --yes and --quarantines-only")
+        return clean_environments(
+            confirmed="--yes" in args,
+            quarantines_only="--quarantines-only" in args,
+        )
     if command == "install":
         cli_only = "--cli-only" in args
         unexpected = [arg for arg in args if arg != "--cli-only"]
@@ -113,7 +319,7 @@ def main(argv: list[str] | None = None) -> int:
             raise SystemExit(f"unexpected install arguments: {' '.join(unexpected)}")
         ensure_environment(() if cli_only else ("gui", "web"), refresh=refresh)
         print(
-            "Installed the CLI-only environment."
+            "CLI is ready. Existing optional packages are retained; use clean for a fresh CLI-only environment."
             if cli_only
             else "Installed the CLI, desktop, and local web environments."
         )
@@ -130,10 +336,10 @@ def main(argv: list[str] | None = None) -> int:
         python = ensure_environment(("gui", "web"), refresh=refresh)
         environment = os.environ.copy()
         environment.setdefault("QT_QPA_PLATFORM", "offscreen")
-        result = subprocess.run([str(python), "-m", "simple_scratchpad.canary", *args], cwd=ROOT, env=environment, check=False)
-        if result.returncode == 0:
-            ensure_environment(("gui", "web"))
-        return result.returncode
+        return subprocess.run(
+            [str(python), "-m", "simple_scratchpad.canary", *args],
+            cwd=ROOT, env=environment, check=False,
+        ).returncode
     if command == "web":
         python = ensure_environment(("web",), refresh=refresh)
         return subprocess.run(
@@ -141,9 +347,13 @@ def main(argv: list[str] | None = None) -> int:
             cwd=ROOT,
             check=False,
         ).returncode
-    python = ensure_environment(("gui", "web"), refresh=refresh)
+    python = ensure_environment(("gui",), refresh=refresh)
     return subprocess.run([str(python), "-m", "simple_scratchpad.gui", *args], cwd=ROOT, check=False).returncode
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        raise SystemExit(1)
