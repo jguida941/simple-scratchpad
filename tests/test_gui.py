@@ -561,3 +561,43 @@ def test_qt_catalog_configuration_preview_and_submission_use_shared_service(
         assert "### Ideas" in readme
         assert "### Research" in readme
     assert not window.submit_promotion_button.isEnabled()
+
+
+@pytest.mark.gui
+def test_qt_resume_reopens_saved_preview_after_process_restart(qtbot, tmp_path, monkeypatch):
+    from test_promotion_recovery import pushed_plan, push_count
+
+    remote, service, saved = pushed_plan(tmp_path)
+    pushes = push_count(remote)
+    window = MainWindow(service.application.repository)
+    qtbot.addWidget(window)
+    window.promotions.runner = remote
+    window.activate_view("promotions")
+    assert not window.promotion_panel.recover_button.isHidden()
+
+    monkeypatch.setattr(
+        QtWidgets.QInputDialog, "getItem",
+        lambda _parent, _title, _prompt, labels, *_args: (labels[0], True),
+    )
+    window.promotion_panel.recover_button.click()
+    assert window._promotion_id == saved.id
+    assert window.promotion_preview.toPlainText() == service.reviewed_preview(saved.id)
+    assert "Incomplete publication (pushed)" in window.promotion_panel.preview_state.text()
+    assert window.submit_promotion_button.text().startswith("Resume")
+
+    messages = []
+
+    def confirm(_parent, _title, message, *_args):
+        messages.append(message)
+        return QtWidgets.QMessageBox.Yes
+
+    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", confirm)
+    monkeypatch.setattr(window, "_error", lambda title, message: pytest.fail(f"{title}: {message}"))
+    window.submit_promotion()
+    assert saved.publication_commit in messages[0]
+    submitted = window.promotions.read(saved.id)
+    assert submitted.state == "submitted"
+    assert submitted.publication_commit == saved.publication_commit
+    assert push_count(remote) == pushes
+    assert len(remote.pull_requests) == 1
+    assert window.promotion_panel.recover_button.isHidden()

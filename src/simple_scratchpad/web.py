@@ -226,12 +226,23 @@ def create_web_app(root: str | Path) -> Starlette:
     async def reindex(_request: Request) -> Response:
         return JSONResponse({"changed": application.reindex()})
 
+    def promotion_summary(item) -> dict[str, Any]:
+        return {
+            "id": item.id,
+            "destination": item.destination.name,
+            "repository": item.destination.repository,
+            "state": item.state,
+            "created_at": item.created_at,
+            "base_branch": item.preview_base_branch,
+            "branch": item.branch,
+            "commit": item.publication_commit,
+            "recoverable": item.state.recoverable,
+            "url": item.pull_request_url,
+        }
+
     async def promotion_collection(request: Request) -> Response:
         if request.method == "GET":
-            return JSONResponse([
-                {"id": item.id, "destination": item.destination.name, "state": item.state, "created_at": item.created_at, "url": item.pull_request_url}
-                for item in promotions.plans()
-            ])
+            return JSONResponse([promotion_summary(item) for item in promotions.plans()])
         data = await request.json()
         plan = promotions.prepare(data.get("paths", []), str(data["destination"]), directory=data.get("directory"))
         return JSONResponse({"id": plan.id, "state": plan.state}, status_code=201)
@@ -240,10 +251,18 @@ def create_web_app(root: str | Path) -> Starlette:
         identity, action = request.path_params["id"], request.path_params["action"]
         if action == "preview":
             return Response(promotions.preview(identity), media_type="text/plain")
-        if action == "submit":
+        if action == "review" and request.method == "GET":
+            plan = promotions.read(identity)
+            if not plan.state.recoverable:
+                return JSONResponse({"error": "publication is not incomplete"}, status_code=409)
+            return JSONResponse({
+                **promotion_summary(plan),
+                "preview": promotions.reviewed_preview(identity),
+            })
+        if action == "submit" and request.method == "POST":
             data = await request.json()
             plan = promotions.submit(identity, confirmed=data.get("confirm") is True)
-            return JSONResponse({"id": plan.id, "state": plan.state, "url": plan.pull_request_url})
+            return JSONResponse(promotion_summary(plan))
         return JSONResponse({"error": "unknown promotion action"}, status_code=404)
 
     routes = [

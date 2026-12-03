@@ -425,3 +425,46 @@ directory = "docs"
     plans = client.get("/api/v1/promotions").json()
     assert plans[0]["state"] == "prepared"
     assert (tmp_path / ".scratchpad" / "promotions" / prepared.json()["id"] / "manifest.toml").is_file()
+
+
+def test_web_reopens_and_resumes_a_pushed_publication_after_restart(tmp_path, monkeypatch):
+    from simple_scratchpad.promotion import PromotionService
+    from test_promotion_recovery import pushed_plan, push_count
+
+    remote, service, saved = pushed_plan(tmp_path)
+    pushes = push_count(remote)
+
+    def run(self, args, *, cwd=None):
+        # Retain production command failure handling at the fake GitHub boundary.
+        self.runner = remote
+        return original_run(self, args, cwd=cwd)
+
+    original_run = PromotionService._run
+    monkeypatch.setattr(PromotionService, "_run", run)
+    client, headers = client_for(service.application.root)
+    plans = client.get("/api/v1/promotions").json()
+    pending = next(plan for plan in plans if plan["id"] == saved.id)
+    assert pending["recoverable"] is True
+    assert pending["state"] == "pushed"
+    assert pending["branch"] == saved.branch
+    assert pending["commit"] == saved.publication_commit
+
+    reviewed = client.get(f"/api/v1/promotions/{saved.id}/review").json()
+    assert reviewed["preview"] == service.reviewed_preview(saved.id)
+    assert push_count(remote) == pushes
+    refused = client.post(
+        f"/api/v1/promotions/{saved.id}/submit", headers=headers, json={"confirm": False}
+    )
+    assert refused.status_code != 200
+    assert push_count(remote) == pushes
+
+    response = client.post(
+        f"/api/v1/promotions/{saved.id}/submit", headers=headers, json={"confirm": True}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["state"] == "submitted"
+    assert response.json()["commit"] == saved.publication_commit
+    assert response.json()["recoverable"] is False
+    assert push_count(remote) == pushes
+    assert len(remote.pull_requests) == 1
+    assert client.get(f"/api/v1/promotions/{saved.id}/review").status_code == 409

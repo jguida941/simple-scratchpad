@@ -140,6 +140,14 @@ export class ApiClient {
         return this.json('/api/v1/maintenance/reindex', { method: 'POST' });
     }
 
+    promotionPlans() {
+        return this.json('/api/v1/promotions');
+    }
+
+    reviewPromotion(identity) {
+        return this.json(`/api/v1/promotions/${encodeURIComponent(identity)}/review`);
+    }
+
     preparePromotion(payload) {
         return this.json('/api/v1/promotions', {
             method: 'POST',

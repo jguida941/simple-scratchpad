@@ -15,6 +15,7 @@ class WorkbenchController {
         this.trashEntries = [];
         this.promotionArtifacts = [];
         this.promotionSelectedPaths = new Set();
+        this.recoveringPromotion = null;
         this.activeSettingsPanel = 'appearanceSettingsPanel';
     }
 
@@ -144,6 +145,9 @@ class WorkbenchController {
         });
         document.getElementById('submitPromotionButton').addEventListener('click', () => {
             this.submitPromotion();
+        });
+        document.getElementById('recoverPromotionButton').addEventListener('click', () => {
+            this.reopenPromotion(document.getElementById('promotionRecoveryPlan').value);
         });
         document.querySelectorAll('[data-close-dialog]').forEach((button) => {
             button.addEventListener('click', () => {
@@ -870,6 +874,35 @@ class WorkbenchController {
                 this.promotionSelectedPaths,
             );
             this.resetPreparedPromotion();
+            await this.loadRecoveryPlans();
+        } catch (error) {
+            this.reportError(error);
+        }
+    }
+
+    async loadRecoveryPlans() {
+        const plans = (await this.api.promotionPlans()).filter((plan) => plan.recoverable);
+        const selector = document.getElementById('promotionRecoveryPlan');
+        selector.replaceChildren();
+        for (const plan of plans) {
+            const label = `${plan.id} | ${plan.repository} | ${plan.state}`;
+            selector.add(new Option(label, plan.id));
+        }
+        document.getElementById('promotionRecovery').hidden = plans.length === 0;
+        return plans;
+    }
+
+    async reopenPromotion(identity) {
+        try {
+            const plan = await this.api.reviewPromotion(identity);
+            this.recoveringPromotion = plan;
+            this.state.preparedPromotionId = plan.id;
+            document.getElementById('promotionPreview').value = plan.preview;
+            document.getElementById('promotionState').textContent =
+                `Incomplete publication (${plan.state}): ${plan.repository} / ${plan.branch} at ${plan.commit}`;
+            const button = document.getElementById('submitPromotionButton');
+            button.textContent = 'Resume draft pull request…';
+            button.disabled = false;
         } catch (error) {
             this.reportError(error);
         }
@@ -891,6 +924,9 @@ class WorkbenchController {
 
     resetPreparedPromotion() {
         this.state.preparedPromotionId = null;
+        this.recoveringPromotion = null;
+        document.getElementById('submitPromotionButton').textContent =
+            'Create draft pull request…';
         document.getElementById('promotionPreview').value = '';
         document.getElementById('promotionState').textContent = this.state.workspace.destinations
             .length
@@ -908,6 +944,7 @@ class WorkbenchController {
             return;
         }
 
+        this.resetPreparedPromotion();
         try {
             const plan = await this.api.preparePromotion({
                 destination: document.getElementById('promotionDestination').value,
@@ -937,22 +974,48 @@ class WorkbenchController {
             return;
         }
 
+        const recovery = this.recoveringPromotion;
         const confirmed = await this.confirmAction(
-            'Create this draft pull request?',
-            'The exact preview above will be pushed to the configured repository. Scratchpad sources stay in place.',
-            'Create draft pull request',
+            recovery ? 'Resume this draft pull request?' : 'Create this draft pull request?',
+            recovery
+                ? `Resume ${recovery.repository} / ${recovery.branch} at ${recovery.commit}. No different commit will be pushed.`
+                : 'The exact preview above will be pushed to the configured repository. Scratchpad sources stay in place.',
+            recovery ? 'Resume draft pull request' : 'Create draft pull request',
         );
 
-        if (!confirmed) {
+        if (!confirmed || this.state.preparedPromotionId !== identity) {
             return;
         }
 
+        const button = document.getElementById('submitPromotionButton');
+        button.disabled = true;
         try {
             const result = await this.api.submitPromotion(identity);
-            document.getElementById('promotionState').textContent =
-                `Draft pull request: ${result.url}`;
-            document.getElementById('submitPromotionButton').disabled = true;
-            this.renderer.toast('Draft pull request created');
+            if (this.state.preparedPromotionId === identity) {
+                document.getElementById('promotionState').textContent =
+                    `Draft pull request: ${result.url}`;
+            }
+            this.renderer.toast('Draft pull request confirmed');
+        } catch (error) {
+            if (this.state.preparedPromotionId === identity) {
+                button.disabled = false;
+            }
+            this.reportError(error);
+            try {
+                const plans = await this.loadRecoveryPlans();
+                if (
+                    this.state.preparedPromotionId === identity &&
+                    plans.some((plan) => plan.id === identity)
+                ) {
+                    await this.reopenPromotion(identity);
+                }
+            } catch (recoveryError) {
+                this.reportError(recoveryError);
+            }
+            return;
+        }
+        try {
+            await this.loadRecoveryPlans();
         } catch (error) {
             this.reportError(error);
         }
