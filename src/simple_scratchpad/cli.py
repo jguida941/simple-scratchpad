@@ -560,6 +560,8 @@ def _cmd_promote_list(application: ScratchpadApplication, _args: argparse.Namesp
         print("No promotion plans.")
     for plan in plans:
         suffix = f" - {plan.pull_request_url}" if plan.pull_request_url else ""
+        if plan.state.recoverable:
+            suffix += f" - {plan.branch} @ {plan.publication_commit} (resume the same plan)"
         print(f"{plan.id} - {plan.destination.name} - {plan.state}{suffix}")
     return 0
 

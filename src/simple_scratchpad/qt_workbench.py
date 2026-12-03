@@ -115,6 +115,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.promotion_panel = PromotionPanel()
         self.promotion_panel.prepareRequested.connect(self.prepare_promotion)
         self.promotion_panel.submitRequested.connect(self.submit_promotion)
+        self.promotion_panel.recoverRequested.connect(self.recover_promotion)
         self.promotion_panel.manageDestinationsRequested.connect(
             lambda: self.settings(focus_github=True)
         )
@@ -512,6 +513,15 @@ class MainWindow(QtWidgets.QMainWindow):
             self._error("Could not load GitHub destinations", exc)
             destinations = ()
         self.promotion_panel.set_destinations(destinations, selected=selected)
+        self._refresh_recoverable_promotions()
+
+    def _refresh_recoverable_promotions(self) -> None:
+        try:
+            pending = any(plan.state.recoverable for plan in self.promotions.plans())
+            self.promotion_panel.recover_button.setVisible(pending)
+        except Exception as exc:
+            self.promotion_panel.recover_button.setVisible(True)
+            self.promotion_panel.recover_button.setToolTip(f"Inspect saved publications: {exc}")
 
     def _invalidate_promotion_preview(self, *_args) -> None:
         if self._promotion_id is None:
@@ -995,6 +1005,25 @@ class MainWindow(QtWidgets.QMainWindow):
         except Exception as exc:
             self._error("Could not prepare promotion", exc)
 
+    def recover_promotion(self) -> None:
+        try:
+            plans = [plan for plan in self.promotions.plans() if plan.state.recoverable]
+            if not plans:
+                self._refresh_recoverable_promotions()
+                return
+            labels = [f"{plan.id} | {plan.destination.repository} | {plan.state}" for plan in plans]
+            choice, accepted = QtWidgets.QInputDialog.getItem(
+                self, "Resume publication", "Saved incomplete publication:", labels, 0, False
+            )
+            if not accepted:
+                return
+            plan = plans[labels.index(choice)]
+            preview = self.promotions.reviewed_preview(plan.id)
+            self._promotion_id = plan.id
+            self.promotion_panel.show_prepared(plan, preview)
+        except Exception as exc:
+            self._error("Could not reopen publication", exc)
+
     def submit_promotion(self) -> None:
         if not self._promotion_id:
             return
@@ -1010,11 +1039,17 @@ class MainWindow(QtWidgets.QMainWindow):
         )
         if prepared.destination.catalog_path:
             targets += f"\n• {prepared.destination.catalog_path} (generated catalog)"
+        recovery = prepared.state.recoverable
+        title = "Resume draft pull request" if recovery else "Create draft pull request"
+        introduction = (
+            f"Resume the exact saved publication?\nBranch: {prepared.branch}\n"
+            f"Commit: {prepared.publication_commit}\n\n"
+            if recovery else "Create a draft pull request from the exact preview shown here?\n\n"
+        )
         answer = QtWidgets.QMessageBox.warning(
             self,
-            "Create draft pull request",
-            "Create a draft pull request from the exact preview shown here?\n\n"
-            f"Repository: {prepared.destination.repository}\n"
+            title,
+            introduction + f"Repository: {prepared.destination.repository}\n"
             f"Base branch: {branch}\n"
             f"Exact folder: {folder}\n"
             f"Target files:\n{targets}",
@@ -1033,7 +1068,16 @@ class MainWindow(QtWidgets.QMainWindow):
                 f"Created {plan.pull_request_url}",
                 8000,
             )
+            self._refresh_recoverable_promotions()
         except Exception as exc:
+            self._refresh_recoverable_promotions()
+            try:
+                saved = self.promotions.read(prepared.id)
+                if saved.state.recoverable:
+                    self.promotion_panel.show_prepared(saved, self.promotions.reviewed_preview(saved.id))
+            except Exception:
+                # Preserve the original submission error if the recovery record cannot be read.
+                pass
             self._error("Could not submit promotion", exc)
 
     # -------------------------------------------------------------- external

@@ -534,6 +534,7 @@ class PromotionPanel(QtWidgets.QWidget):
 
     prepareRequested = QtCore.Signal()
     submitRequested = QtCore.Signal()
+    recoverRequested = QtCore.Signal()
     manageDestinationsRequested = QtCore.Signal()
 
     def __init__(self, parent=None) -> None:
@@ -693,6 +694,12 @@ class PromotionPanel(QtWidgets.QWidget):
         self.submit_button.clicked.connect(self.submitRequested)
         review_layout.addWidget(self.preview_label)
         review_layout.addWidget(self.preview_state)
+        self.recover_button = QtWidgets.QPushButton("Resume incomplete publication…")
+        self.recover_button.setObjectName("promotionRecoverButton")
+        self.recover_button.setToolTip("Reopen a saved publication without preparing or pushing a different commit.")
+        self.recover_button.clicked.connect(self.recoverRequested)
+        self.recover_button.hide()
+        review_layout.addWidget(self.recover_button, alignment=QtCore.Qt.AlignLeft)
         review_layout.addWidget(self.preview, 1)
         review_layout.addWidget(self.submit_button, alignment=QtCore.Qt.AlignRight)
 
@@ -851,9 +858,19 @@ class PromotionPanel(QtWidgets.QWidget):
             f"Base branch: {branch}. Exact folder: {folder}. Exact target files: {targets}. "
             f"{catalog}Inspect every change before continuing."
         )
+        self.submit_button.setText(
+            "Resume draft pull request…" if plan.state.recoverable else "Create draft pull request…"
+        )
         self.submit_button.setEnabled(True)
+        if plan.state.recoverable:
+            self.preview_state.setText(
+                f"Incomplete publication ({plan.state}). {plan.destination.repository}\n"
+                f"Base: {branch}. Branch: {plan.branch}.\n"
+                f"Commit: {plan.publication_commit}. Review the saved diff and resume."
+            )
 
     def clear_prepared(self) -> None:
+        self.submit_button.setText("Create draft pull request…")
         self.preview.clear()
         self.preview_state.setText(
             "Nothing has been prepared. Choose a destination and notes, then prepare the exact changes."
