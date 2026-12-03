@@ -93,10 +93,13 @@ class GitHubDestination:
     catalog_marker: str = "scratchpad"
     catalog_create: bool = False
     catalog_format: str = "both"
+    catalog_preserve_categories: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.catalog_create, bool):
             raise ValueError("catalog_create must be a boolean")
+        if not isinstance(self.catalog_preserve_categories, bool):
+            raise ValueError("catalog_preserve_categories must be a boolean")
         if self.catalog_format not in {"both", "markdown", "text"}:
             raise ValueError("catalog_format must be both, markdown, or text")
         if not isinstance(self.catalog_marker, str) or not re.fullmatch(
@@ -106,6 +109,8 @@ class GitHubDestination:
         if self.catalog_path is None:
             if self.catalog_create:
                 raise ValueError("catalog_create requires a catalog_path")
+            if self.catalog_preserve_categories:
+                raise ValueError("preserving categories requires a catalog_path")
             return
         if not isinstance(self.catalog_path, str):
             raise ValueError("catalog_path must be a repository-relative Markdown path")
@@ -132,6 +137,7 @@ class GitHubDestination:
             item.get("catalog_marker", "scratchpad"),
             item.get("catalog_create", False),
             item.get("catalog_format", "both"),
+            item.get("catalog_preserve_categories", False),
         )
 
     def catalog_fields(self) -> dict[str, Any]:
@@ -142,6 +148,7 @@ class GitHubDestination:
             "catalog_marker": self.catalog_marker,
             "catalog_create": self.catalog_create,
             "catalog_format": self.catalog_format,
+            "catalog_preserve_categories": self.catalog_preserve_categories,
         }
 
 

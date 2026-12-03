@@ -117,10 +117,34 @@ class ProjectionManager:
                 return False
         return True
 
-    def render(self, spec: Projection, items: Iterable[CatalogItem]) -> str:
+    def render(
+        self,
+        spec: Projection,
+        items: Iterable[CatalogItem],
+        *,
+        group_root: Path | None = None,
+    ) -> str:
+        """Render links relative to the catalog; optionally group within a note root."""
+
+        def group(item: CatalogItem) -> str:
+            path = item.path if group_root is None else item.path.relative_to(group_root)
+            if len(path.parts) > 1:
+                return path.parts[0]
+            return "Loose Notes" if group_root is None else "Uncategorized (root files)"
+
+        def sort_key(item: CatalogItem) -> tuple[str, ...]:
+            if group_root is None:
+                return (item.path.parent.as_posix().casefold(), item.title.casefold())
+            category = group(item)
+            return (
+                category.casefold(), category,
+                item.path.parent.as_posix().casefold(), item.title.casefold(),
+                item.path.as_posix(),
+            )
+
         selected = sorted(
             (item for item in items if self._matches(item, spec)),
-            key=lambda item: (item.path.parent.as_posix().casefold(), item.title.casefold()),
+            key=sort_key,
         )
         if spec.style == "summary":
             selected = selected[:8]
@@ -130,12 +154,17 @@ class ProjectionManager:
         lines: list[str] = []
         current_group: str | None = None
         for item in selected:
-            group = item.path.parts[0] if len(item.path.parts) > 1 else "Loose Notes"
-            if group != current_group:
+            category = group(item)
+            if category != current_group:
                 if lines:
                     lines.append("")
-                lines.extend([f"### {group.replace('-', ' ').title()}", ""])
-                current_group = group
+                heading = (
+                    "Uncategorized"
+                    if group_root is not None and len(item.path.relative_to(group_root).parts) == 1
+                    else category.replace("-", " ").title()
+                )
+                lines.extend([f"### {heading}", ""])
+                current_group = category
             relative = posixpath.relpath(item.path.as_posix(), base or ".")
             encoded = quote(relative, safe="/._-")
             label = item.title.replace("\\", "\\\\").replace("[", r"\[").replace("]", r"\]")

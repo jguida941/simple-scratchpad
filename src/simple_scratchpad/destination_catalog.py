@@ -125,4 +125,6 @@ def catalog_bytes(
             heading = re.search(r"^#\s+(.+?)\s*$", text, flags=re.MULTILINE)
             title = heading.group(1).strip() if heading else display_name(path.stem)
             items.append(DestinationItem(relative, title))
-    return replace_projection(before, spec, ProjectionManager(root).render(spec, items)).encode("utf-8")
+    group_root = Path(destination.directory) if destination.catalog_preserve_categories else None
+    rendered = ProjectionManager(root).render(spec, items, group_root=group_root)
+    return replace_projection(before, spec, rendered).encode("utf-8")

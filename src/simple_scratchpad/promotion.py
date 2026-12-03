@@ -119,7 +119,12 @@ class PromotionService:
         target_paths: set[Path] = set()
         try:
             for artifact in artifacts:
-                target = Path(*(pure_directory.parts + (artifact.path.name,))) if target_directory else Path(artifact.path.name)
+                relative = (
+                    artifact.path
+                    if destination.catalog_preserve_categories
+                    else Path(artifact.path.name)
+                )
+                target = Path(*pure_directory.parts, *relative.parts)
                 if any(item.as_posix().casefold() == target.as_posix().casefold() for item in target_paths):
                     raise PromotionError(f"multiple artifacts would overwrite {target.as_posix()} in the destination")
                 if (
@@ -132,7 +137,13 @@ class PromotionService:
                 digest = hashlib.sha256(data).hexdigest()
                 if digest != artifact.sha256:
                     raise PromotionError(f"artifact changed while preparing: {artifact.path.as_posix()}")
-                payload = bundle / "files" / target
+                if destination.catalog_preserve_categories:
+                    try:
+                        payload = checkout_path(bundle / "files", target)
+                    except CatalogError as exc:
+                        raise PromotionError(f"invalid category-preserving target: {exc}") from exc
+                else:
+                    payload = bundle / "files" / target
                 atomic_write_bytes(payload, data)
                 files.append(PromotionFile(artifact.path, target, digest))
             source_revision = hashlib.sha256(
