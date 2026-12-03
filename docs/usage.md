@@ -173,7 +173,8 @@ Search is debounced, older requests are cancelled, and only the newest result is
 content is rendered with DOM text nodes rather than inserted as HTML.
 
 Both interfaces use **All files** for notes, tasks, snippets, and research together. **Notes**
-shows only ordinary notes; Tasks, Code, and Research filter by artifact kind. The Write surface
+shows only ordinary notes; Tasks, Code, and Research filter by artifact kind. The configured
+Default view in Workspace settings is used on startup, regardless of the last view visited. The Write surface
 uses the full available editor width; browser Preview keeps a narrower reading measure.
 
 The browser interface supports capture, search, mode fields, Markdown preview, explicit save/revert,

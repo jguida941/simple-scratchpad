@@ -949,8 +949,16 @@ def test_toolbar_icons_use_resolved_theme_before_first_show_and_after_settings(
         buttons = [
             button for button in toolbar.findChildren(QtWidgets.QToolButton)
             if button.defaultAction() is not None
+            and button.defaultAction().objectName().endswith("Action")
         ]
-        assert len(buttons) == 15
+        expected_actions = {
+            "newAction", "saveAction", "revertAction", "moveAction",
+            "attachAction", "trashAction", "refreshAction", "openFileAction",
+            "openFolderAction", "settingsAction", "reindexAction",
+            "doctorAction", "helpAction", "githubViewAction", "toggleLibraryAction",
+        }
+        assert len(buttons) == len(expected_actions)
+        assert {button.defaultAction().objectName() for button in buttons} == expected_actions
         for button in buttons:
             icon = button.icon()
             assert_icon_color(icon, QtGui.QIcon.Mode.Normal, theme.text)
@@ -974,3 +982,39 @@ def test_toolbar_icons_use_resolved_theme_before_first_show_and_after_settings(
     monkeypatch.setattr(SettingsDialog, "exec", lambda dialog: switch_to(dialog, preference))
     window.settings()
     assert_toolbar(expected)
+
+
+def test_configured_default_view_wins_over_last_used_and_legacy_layout(qtbot, tmp_path):
+    from simple_scratchpad.application import ScratchpadApplication
+    from simple_scratchpad.models import ArtifactDraft, ArtifactKind
+
+    repo = ScratchpadRepository(tmp_path)
+    repo.initialize("Startup view")
+    app = ScratchpadApplication(repo)
+    app.create(ArtifactDraft("ideas", "Ordinary note", "Body"))
+    app.create(ArtifactDraft("research", "Research entry", "Body", kind=ArtifactKind.RESEARCH))
+    dialog = SettingsDialog(repo.projection_manager.config)
+    qtbot.addWidget(dialog)
+    dialog.default_mode.setCurrentIndex(dialog.default_mode.findData("research"))
+    dialog.save()
+    assert app.config.load().default_mode == "research"
+
+    store = QtCore.QSettings(str(tmp_path / "desktop-test.ini"), QtCore.QSettings.IniFormat)
+    # This is the conflicting state produced by earlier versions.
+    store.setValue("desktop/v3/view", "notes")
+    store.sync()
+    first = MainWindow(repo, settings=store)
+    qtbot.addWidget(first)
+    assert first.library_panel.current_definition().id == "research"
+    assert len(first._visible_notes) == 1
+    assert first.tabs.currentWidget() is first.editor_panel
+    first.activate_view("notes")
+    assert first.library_panel.current_definition().id == "notes"
+    first.close()
+    assert not store.contains("desktop/v3/view")
+
+    reopened = MainWindow(repo, settings=store)
+    qtbot.addWidget(reopened)
+    assert reopened.library_panel.current_definition().id == "research"
+    assert len(reopened._visible_notes) == 1
+    assert next(iter(reopened._visible_notes)).parts[0] == "research"

@@ -96,6 +96,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.commands.build_toolbar(self.theme)
         self._connect_editor_fields()
         self._restore_layout_state()
+        # Startup navigation is a workspace preference, not a window-layout
+        # projection. Old last-view values must not override the default.
+        self._set_navigation(config.default_mode)
         self.refresh()
 
     # ------------------------------------------------------------------ shell
@@ -957,12 +960,11 @@ class MainWindow(QtWidgets.QMainWindow):
             navigation.clear()
             for definition in navigation_definitions(enabled_modes, include_help=True):
                 navigation.add_definition(definition)
-            target = 0
-            for row in range(navigation.count()):
-                definition = navigation.item(row).data(QtCore.Qt.UserRole)
-                if isinstance(definition, ModeDefinition) and definition.id == identity:
-                    target = row
-                    break
+            rows = {
+                navigation.item(row).data(QtCore.Qt.UserRole).id: row
+                for row in range(navigation.count())
+            }
+            target = rows.get(identity, rows.get(default_mode, 0))
             navigation.setCurrentRow(target)
             definition = navigation.item(target).data(QtCore.Qt.UserRole)
             if isinstance(definition, ModeDefinition):
@@ -1087,9 +1089,6 @@ class MainWindow(QtWidgets.QMainWindow):
             )
             visible = raw if isinstance(raw, bool) else str(raw).casefold() == "true"
             self.set_supporting_panel_visible(identity, visible)
-        view = str(self.settings_store.value(f"{self._STATE_PREFIX}/view", ""))
-        if view:
-            self._set_navigation(view)
 
     def _save_layout_state(self) -> None:
         self.settings_store.setValue(
@@ -1110,12 +1109,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 f"{self._STATE_PREFIX}/{identity}Visible",
                 not panel.isHidden() and self.workspace_splitter.sizes()[index] > 0,
             )
-        definition = self.library_panel.current_definition()
-        if definition:
-            self.settings_store.setValue(
-                f"{self._STATE_PREFIX}/view",
-                definition.id,
-            )
+        self.settings_store.remove(f"{self._STATE_PREFIX}/view")
         self.settings_store.sync()
 
     def event(self, event) -> bool:
