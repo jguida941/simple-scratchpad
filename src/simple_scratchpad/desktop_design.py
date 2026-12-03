@@ -317,7 +317,9 @@ QLabel#localBadge {{
 }}
 QLabel#kindBadge {{
     background: {theme.accent};
-    border: 1px solid {theme.accent};
+    border-width: 1px;
+    border-style: solid;
+    border-color: {theme.accent};
     border-radius: {theme.radius_control}px;
     color: {theme.text_inverse};
     font-size: {small}px;
