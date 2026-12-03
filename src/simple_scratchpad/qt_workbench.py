@@ -987,7 +987,7 @@ class MainWindow(QtWidgets.QMainWindow):
             plan = self.promotions.prepare(paths, str(destination))
             preview = self.promotions.preview(plan.id)
             self._promotion_id = plan.id
-            self.promotion_panel.show_prepared(plan, preview)
+            self.promotion_panel.show_prepared(self.promotions.read(plan.id), preview)
             self.statusBar().showMessage(
                 f"Prepared exact preview {plan.id}",
                 5000,
@@ -1003,7 +1003,7 @@ class MainWindow(QtWidgets.QMainWindow):
         except Exception as exc:
             self._error("Could not read prepared promotion", exc)
             return
-        branch = prepared.destination.base_branch or "repository default"
+        branch = prepared.preview_base_branch or prepared.destination.base_branch or "repository default"
         folder = prepared.destination.directory or "repository root (explicit)"
         targets = "\n".join(
             f"• {item.target_path.as_posix()}" for item in prepared.files

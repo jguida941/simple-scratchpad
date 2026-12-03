@@ -826,9 +826,10 @@ class PromotionPanel(QtWidgets.QWidget):
         self.preview.setPlainText(preview)
         folder = plan.destination.directory or "repository root (explicit)"
         targets = ", ".join(item.target_path.as_posix() for item in plan.files)
+        branch = plan.preview_base_branch or plan.destination.base_branch or "repository default"
         self.preview_state.setText(
             f"Prepared {plan.id} for {plan.destination.repository}. "
-            f"Exact folder: {folder}. Exact target files: {targets}. "
+            f"Base branch: {branch}. Exact folder: {folder}. Exact target files: {targets}. "
             "Inspect every change before continuing."
         )
         self.submit_button.setEnabled(True)
