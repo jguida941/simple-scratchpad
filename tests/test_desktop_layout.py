@@ -150,9 +150,12 @@ def test_scratchpad_rejects_the_dock_heavy_editor_screenshot_layout(qtbot, tmp_p
         "toggleLibraryAction",
     } <= toolbar_action_names
     assert "findAction" not in toolbar_action_names
-    assert toolbar.toolButtonStyle() == QtCore.Qt.ToolButtonTextOnly
+    assert toolbar.toolButtonStyle() == QtCore.Qt.ToolButtonIconOnly
     assert all(
-        button.defaultAction().icon().isNull() for button in toolbar_buttons
+        not button.defaultAction().icon().isNull()
+        and bool(button.toolTip())
+        and bool(button.accessibleName())
+        for button in toolbar_buttons
     )
     assert toolbar.findChild(QtWidgets.QToolButton, "moreActionsButton") is None
     assert all(button.menu() is None for button in toolbar_buttons)
@@ -200,11 +203,11 @@ def test_toolbar_remains_complete_with_wider_platform_font_metrics(
         diagnostics = _toolbar_diagnostics(toolbar, buttons)
         assert extension is None or not extension.isVisible(), diagnostics
         assert len(buttons) == 15
-        assert max(
-            button.sizeHint().width()
-            - button.fontMetrics().horizontalAdvance(button.text())
+        assert all(
+            button.iconSize().width() + 8 <= button.sizeHint().width() <= 48
             for button in buttons
-        ) <= 10, diagnostics
+        ), diagnostics
+        assert all(not button.icon().isNull() and button.toolTip() for button in buttons)
         assert all(
             button.isVisible()
             and button.geometry().right() <= toolbar.contentsRect().right()
@@ -341,16 +344,17 @@ def test_settings_use_one_flat_row_of_task_pages_not_nested_tabs(
     assert [
         dialog.tabs.tabText(index)
         for index in range(dialog.tabs.count())
-    ] == ["Appearance", "Shortcuts", "GitHub", "Catalogs", "Advanced TOML"]
+    ] == ["Appearance", "Workspace", "Shortcuts", "GitHub", "Catalogs", "Advanced TOML"]
     assert dialog.tabs.widget(0).isAncestorOf(dialog.theme)
-    assert dialog.tabs.widget(1).isAncestorOf(dialog.shortcuts)
-    assert dialog.tabs.widget(2).isAncestorOf(dialog.destinations)
-    assert dialog.tabs.widget(3).isAncestorOf(dialog.projections)
-    assert dialog.tabs.widget(4).isAncestorOf(dialog.raw_editor)
+    assert dialog.tabs.widget(1).isAncestorOf(dialog.categories)
+    assert dialog.tabs.widget(2).isAncestorOf(dialog.shortcuts)
+    assert dialog.tabs.widget(3).isAncestorOf(dialog.destinations)
+    assert dialog.tabs.widget(4).isAncestorOf(dialog.projections)
+    assert dialog.tabs.widget(5).isAncestorOf(dialog.raw_editor)
     assert not hasattr(dialog, "guided_sections")
 
     dialog.focus_github_destinations()
-    assert dialog.tabs.currentIndex() == 2
+    assert dialog.tabs.currentIndex() == 3
 
 
 @pytest.mark.gui
@@ -545,7 +549,7 @@ def test_toolbar_actions_work_across_views_and_state_their_note_context(
     window.search.setFocus()
     qtbot.keyClicks(window.search, "Needle")
     assert window.tabs.currentWidget() is window.editor_panel
-    assert window.mode_filter.currentItem().text() == "All notes"
+    assert window.mode_filter.currentItem().text() == "All files"
     assert window.notes_tree.topLevelItemCount() == 1
     assert not window.notes_tree.rootIsDecorated()
 
@@ -848,3 +852,63 @@ def test_welcome_text_is_fully_visible_at_current_font_and_width(
         ))
         assert_full_text(window.editor_panel.empty_title)
         assert_full_text(window.editor_panel.empty_message)
+
+
+@pytest.mark.parametrize("scale", [1.0, 1.5])
+def test_long_workspace_name_is_elided_without_clipping_local_status(qtbot, qapp, tmp_path, scale):
+    workspace = tmp_path / ("simple-scratchpad-" + "very-long-workspace-name-" * 3)
+    workspace.mkdir()
+    repo = ScratchpadRepository(workspace)
+    repo.initialize("Sidebar")
+    repo.projection_manager.config.set("appearance.interface_scale", str(scale))
+    window = MainWindow(repo)
+    qtbot.addWidget(window)
+    window.resize(1040, 680)
+    window.show()
+    qtbot.waitExposed(window)
+    qapp.processEvents()
+
+    label = window.library_panel.workspace_name
+    assert label.accessibleName() == workspace.name
+    assert label.toolTip() == str(workspace)
+    assert label.fontMetrics().horizontalAdvance(label.text()) <= label.contentsRect().width()
+    assert label.text() != workspace.name
+    status = window.library_panel.local_badge
+    assert status.fontMetrics().horizontalAdvance(status.text()) <= status.contentsRect().width()
+    assert status.geometry().bottom() < window.library_panel.library_splitter.geometry().top()
+
+
+def test_workspace_controls_keep_mode_order_and_valid_default(qtbot, tmp_path):
+    repo = ScratchpadRepository(tmp_path)
+    repo.initialize("Workspace preferences")
+    dialog = SettingsDialog(repo.projection_manager.config)
+    qtbot.addWidget(dialog)
+    assert dialog.default_mode.currentData() == "notes"
+    dialog.mode_checks["notes"].setChecked(False)
+    assert dialog.default_mode.findData("notes") == -1
+    dialog.default_mode.setCurrentIndex(dialog.default_mode.findData("research"))
+    dialog.save()
+    config = repo.projection_manager.config.load()
+    assert config.default_mode == "research"
+    assert config.enabled_modes == ("tasks", "code", "research", "promotions")
+
+
+def test_all_files_and_notes_are_distinct_filters(qtbot, tmp_path):
+    from simple_scratchpad.application import ScratchpadApplication
+    from simple_scratchpad.models import ArtifactDraft, ArtifactKind
+
+    repo = ScratchpadRepository(tmp_path)
+    repo.initialize("All files")
+    app = ScratchpadApplication(repo)
+    app.create(ArtifactDraft("ideas", "Ordinary note", "Body"))
+    app.create(ArtifactDraft("tasks", "A task", "Body", kind=ArtifactKind.TASK))
+    app.create(ArtifactDraft("research", "Research entry", "Body", kind=ArtifactKind.RESEARCH))
+    window = MainWindow(repo)
+    qtbot.addWidget(window)
+    window.activate_view("all")
+    assert window.mode_filter.currentItem().text() == "All files"
+    assert len(window._visible_notes) == 3
+    assert window.collection_panel.result_count.text() == "3 files"
+    window.activate_view("notes")
+    assert len(window._visible_notes) == 1
+    assert window.collection_panel.result_count.text() == "1 note"

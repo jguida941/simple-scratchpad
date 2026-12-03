@@ -250,8 +250,13 @@ QToolBar {{
     background: {theme.surface};
     border: 0;
     border-bottom: 1px solid {theme.border};
-    spacing: 0;
+    spacing: {HALF_GRID}px;
     padding: {HALF_GRID}px {HALF_GRID}px;
+}}
+QToolBar::separator {{
+    background: {theme.border};
+    width: 1px;
+    margin: {HALF_GRID}px 2px;
 }}
 QToolBar QWidget {{
     background: transparent;
@@ -265,7 +270,8 @@ QToolBar QToolButton {{
     max-height: {action_control_height}px;
     padding: 0 2px;
 }}
-QToolBar QToolButton:hover {{
+QToolBar QToolButton:hover,
+QToolBar QToolButton:checked {{
     background: {theme.list_hover};
     border-color: {theme.border};
 }}

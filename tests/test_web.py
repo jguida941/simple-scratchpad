@@ -138,6 +138,11 @@ def test_workspace_is_the_single_structured_mode_authority(tmp_path: Path) -> No
     workspace = client.get("/api/v1/workspace").json()
     assert workspace["default_mode"] == "notes"
     by_id = {item["id"]: item for item in workspace["modes"]}
+    assert workspace["modes"][0]["id"] == "all"
+    assert by_id["all"]["label"] == "All files"
+    assert by_id["all"]["artifact_kind"] is None
+    assert by_id["notes"]["artifact_kind"] == "note"
+    assert "together" in by_id["all"]["description"]
     assert by_id["tasks"]["artifact_kind"] == "task"
     assert by_id["tasks"]["field_schema"] == ["priority", "due"]
     assert by_id["promotions"]["view"] == "promotions"
