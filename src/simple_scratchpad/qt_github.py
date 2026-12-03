@@ -95,6 +95,13 @@ class GitHubDestinationDialog(QtWidgets.QDialog):
         self.catalog_path.setPlaceholderText("README.md or docs/INDEX.md (optional)")
         self.catalog_marker = QtWidgets.QLineEdit(initial.catalog_marker if initial else "scratchpad")
         self.catalog_marker.setObjectName("githubCatalogMarker")
+        self.catalog_marker.setToolTip(
+            "Identifies the section of the catalog Scratchpad is allowed to update. "
+            "It is not a note category."
+        )
+        self.use_existing_readme_index = QtWidgets.QPushButton("Use existing Scratchpad README index")
+        self.use_existing_readme_index.setObjectName("githubLegacyReadmeIndex")
+        self.use_existing_readme_index.clicked.connect(self._use_existing_readme_index)
         self.catalog_format = QtWidgets.QComboBox()
         self.catalog_format.setObjectName("githubCatalogFormat")
         for label, value in (("Markdown and text", "both"), ("Markdown only", "markdown"), ("Text only", "text")):
@@ -104,11 +111,38 @@ class GitHubDestinationDialog(QtWidgets.QDialog):
         self.catalog_create = QtWidgets.QCheckBox("Allow creating a new managed index block")
         self.catalog_create.setObjectName("githubCatalogCreate")
         self.catalog_create.setChecked(bool(initial and initial.catalog_create))
+        self.catalog_preserve_categories = QtWidgets.QCheckBox(
+            "Preserve note categories and group the index by category"
+        )
+        self.catalog_preserve_categories.setObjectName("githubCatalogPreserveCategories")
+        self.catalog_preserve_categories.setChecked(bool(initial and initial.catalog_preserve_categories))
+        self.catalog_preserve_categories.setToolTip(
+            "Keep each note's folder path under the destination folder, and group links "
+            "by the first category folder. Existing notes at the destination root stay where they are."
+        )
         form.addRow("Catalog file", self.catalog_path)
+        form.addRow("", self.use_existing_readme_index)
         form.addRow("Marker ID", self.catalog_marker)
+        marker_help = QtWidgets.QLabel(
+            "The marker ID selects the managed section of the catalog. "
+            "Use the existing README index button for Scratchpad's original markers."
+        )
+        marker_help.setWordWrap(True)
+        marker_help.setProperty("role", "muted")
+        marker_help.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum)
+        form.addRow("", marker_help)
         form.addRow("Include files", self.catalog_format)
         form.addRow("", self.catalog_create)
-        layout.addLayout(form)
+        form.addRow("", self.catalog_preserve_categories)
+        form_body = QtWidgets.QWidget()
+        form_body.setLayout(form)
+        form_scroll = QtWidgets.QScrollArea()
+        form_scroll.setObjectName("githubDestinationFormScroll")
+        form_scroll.setWidgetResizable(True)
+        form_scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
+        form_scroll.setWidget(form_body)
+        form_scroll.setMinimumHeight(250)
+        layout.addWidget(form_scroll, 1)
         self.catalog_path.textChanged.connect(self._catalog_enabled)
         self._catalog_enabled()
 
@@ -127,8 +161,6 @@ class GitHubDestinationDialog(QtWidgets.QDialog):
         self.choice_help.setWordWrap(True)
         self.choice_help.setProperty("role", "muted")
         layout.addWidget(self.choice_help)
-        layout.addStretch()
-
         buttons = QtWidgets.QDialogButtonBox(
             QtWidgets.QDialogButtonBox.Save | QtWidgets.QDialogButtonBox.Cancel
         )
@@ -143,13 +175,20 @@ class GitHubDestinationDialog(QtWidgets.QDialog):
         if auto_refresh:
             QtCore.QTimer.singleShot(0, self.refresh_repositories)
 
+    def _use_existing_readme_index(self) -> None:
+        self.catalog_path.setText("README.md")
+        self.catalog_marker.setText("legacy-readme")
+        self.catalog_create.setChecked(False)
+
     def _catalog_enabled(self, *_args) -> None:
         enabled = bool(self.catalog_path.text().strip())
         self.catalog_marker.setEnabled(enabled)
         self.catalog_format.setEnabled(enabled)
         self.catalog_create.setEnabled(enabled)
+        self.catalog_preserve_categories.setEnabled(enabled)
         if not enabled:
             self.catalog_create.setChecked(False)
+            self.catalog_preserve_categories.setChecked(False)
 
     def _set_busy(self, busy: bool) -> None:
         self._busy = busy
@@ -366,4 +405,5 @@ class GitHubDestinationDialog(QtWidgets.QDialog):
             catalog_marker=self.catalog_marker.text().strip() if self.catalog_path.text().strip() else "scratchpad",
             catalog_create=self.catalog_create.isChecked(),
             catalog_format=str(self.catalog_format.currentData()) if self.catalog_path.text().strip() else "both",
+            catalog_preserve_categories=self.catalog_preserve_categories.isChecked(),
         )

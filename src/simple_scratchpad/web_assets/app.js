@@ -730,6 +730,8 @@ class WorkbenchController {
                     catalog_create:
                         Boolean(value('catalog_path')) && value('catalog_create') === 'yes',
                     catalog_format: value('catalog_format'),
+                    catalog_preserve_categories:
+                        Boolean(value('catalog_path')) && value('catalog_preserve_categories') === 'yes',
                 };
             }
 

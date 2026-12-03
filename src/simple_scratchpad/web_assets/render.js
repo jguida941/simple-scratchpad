@@ -442,6 +442,12 @@ export class WorkbenchRenderer {
                 ['no', 'yes'],
                 destination.catalog_create ? 'yes' : 'no',
             ),
+            this.settingSelect(
+                'Preserve categories',
+                'catalog_preserve_categories',
+                ['no', 'yes'],
+                destination.catalog_preserve_categories ? 'yes' : 'no',
+            ),
             this.removeRowButton('destination'),
         );
         element('settingsDestinations').append(row);

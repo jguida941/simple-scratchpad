@@ -868,6 +868,8 @@ class PromotionPanel(QtWidgets.QWidget):
         folder = destination.directory or "repository root"
         branch = destination.base_branch or "repository default"
         catalog = f"\nCatalog: {destination.catalog_path}" if destination.catalog_path else ""
+        if destination.catalog_preserve_categories:
+            catalog += "\nOrganization: preserve categories"
         self.destination_details.setText(
             f"Repository: {destination.repository}\n"
             f"Exact folder: {folder}\nBase branch: {branch}{catalog}"
@@ -880,6 +882,8 @@ class PromotionPanel(QtWidgets.QWidget):
         targets = ", ".join(item.target_path.as_posix() for item in plan.files)
         branch = plan.preview_base_branch or plan.destination.base_branch or "repository default"
         catalog = f"Catalog: {plan.destination.catalog_path}. " if plan.destination.catalog_path else ""
+        if plan.destination.catalog_preserve_categories:
+            catalog += "Categories preserved. "
         self.preview_state.setText(
             f"Prepared {plan.id} for {plan.destination.repository}. "
             f"Base branch: {branch}. Exact folder: {folder}. Exact target files: {targets}. "

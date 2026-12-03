@@ -409,6 +409,7 @@ def _cmd_destination_add(application: ScratchpadApplication, args: argparse.Name
         catalog_marker=args.catalog_marker,
         catalog_create=args.catalog_create,
         catalog_format=args.catalog_format,
+        catalog_preserve_categories=args.preserve_categories,
     )
     application.config.add_destination(destination)
     print(f"Added GitHub destination {args.name} -> {args.repository}/{args.directory}".rstrip("/"))
@@ -711,6 +712,11 @@ def build_parser() -> argparse.ArgumentParser:
     destination_add.add_argument("--catalog-marker", default="scratchpad", help="owned catalog marker ID")
     destination_add.add_argument("--catalog-create", action="store_true", help="allow creating the owned block")
     destination_add.add_argument("--catalog-format", choices=["both", "markdown", "text"], default="both")
+    destination_add.add_argument(
+        "--preserve-categories",
+        action="store_true",
+        help="preserve source category folders and group the catalog by them (requires --catalog-path)",
+    )
     destination_add.set_defaults(func=_cmd_destination_add)
     destination_browse = destination_commands.add_parser(
         "browse",
