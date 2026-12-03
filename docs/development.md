@@ -13,7 +13,8 @@ src/simple_scratchpad/
 ├── configuration.py     validated user customization and backups
 ├── metadata.py          structured artifact metadata
 ├── projections.py       narrowly owned Markdown catalogs
-├── promotion.py         exact-diff GitHub draft-PR workflow
+├── promotion.py         reviewed Git tree, publication intent, and recovery
+├── destination_catalog.py  destination-scoped index rendering
 ├── external_process.py  cross-platform executable resolution
 ├── models.py            shared domain records
 ├── cli.py               argparse adapter
@@ -36,8 +37,11 @@ assets are maintained source and are never hand-minified.
 - A trash backup is written and checksum-verified before live removal.
 - Restore never overwrites and retains recovery data until content and catalogs are safe.
 - Configuration changes validate, back up, and replace the file atomically.
-- GitHub submission requires an exact preview and explicit confirmation.
-- CLI, Qt, and web adapters call the shared application instead of duplicating these decisions.
+- GitHub submission requires an exact staged tree, bound base revision, diff, and explicit confirmation.
+- The publication intent is persisted before a push; recovery reconciles the same commit and draft PR.
+- Local catalogs and destination catalogs are derived from different file scopes.
+- CLI, Qt, and web adapters call shared services instead of duplicating publication decisions.
+- The recovery UI displays the saved plan, not the mutable destination selector.
 
 ## Browser standards
 
@@ -53,10 +57,12 @@ server response; JavaScript does not maintain a second mode-to-kind table.
 ## Browser layout verification
 
 The optional browser smoke script exercises the real loopback app at 1440px and 1040px
-using a disposable workspace. It verifies the full-width editor, focus, workspace name,
-local status, file filters, save, and destination settings. The Linux web CI job installs
-Playwright for verification only and uses the runner's existing Chrome or Chromium executable.
-It does not add browser automation dependencies to the Scratchpad application environment.
+for the editor and at 1440px, 1040px, and 680px for publication. It checks full-width editing,
+focus, sidebar, filters, saving, settings, long destination identifiers, panel geometry,
+light/dark themes, increased interface scale, and saved-plan recovery across destinations.
+The publication UI cases simulate API responses; they do not create real GitHub PRs.
+The Linux web qualification job installs Playwright for verification only and uses the runner's
+existing Chrome or Chromium executable. It does not add automation dependencies to the app.
 
 To run the check manually, use a separate verification environment with the web extra
 and Playwright installed, and an existing Chromium or Chrome binary:
@@ -78,7 +84,10 @@ git diff --check
 ```
 
 Run setup a second time and require `dependency installation skipped`. Tests, screenshots,
-package inspection, and canaries must use disposable synthetic workspaces.
+package inspection, and canaries must use disposable synthetic workspaces. The CLI canary
+also exercises a real local Git push followed by a simulated PR creation failure and recovery
+from a new process. The boot qualification verifies explicit uninstallation of the disposable
+runner environment. Run the browser smoke script separately as described above.
 
 ## Branch and release policy
 
@@ -149,6 +158,46 @@ Automated source, API, and offscreen Qt tests do not establish visual quality on
 Before a release makes display-specific claims, manually test capture, edit, search, move, trash,
 restore, settings, preview, maintenance, file opening, and folder opening on real Linux, macOS, and
 Windows systems. Record the revision, environment, result, and screenshots.
+
+## Screenshots and demonstrations
+
+User-facing images in `docs/images/` should show the current release candidate. The
+existing generator at `scripts/generate_screenshots.py` produces nine named PNG files from
+a synthetic workspace, including terminal examples. It is useful for repeatable reference
+images, but offscreen renders are not substitutes for native display acceptance.
+
+Before refreshing media, verify the exact development revision on the target display.
+Keep the current image filenames where they still represent the same feature and update
+their alt text and nearby explanations to match the actual interface.
+
+| Image | Required content |
+| --- | --- |
+| `gui-overview.png` | Current icon toolbar, All files view, artifact tree and Markdown preview |
+| `gui-compact.png` | Compact desktop layout with legible controls and sidebar |
+| `gui-dark.png` | Dark cold start with correct icon contrast and editor styling |
+| `gui-capture.png` | Current structured capture dialog |
+| `gui-settings.png` | Current settings tabs, including Workspace |
+| `gui-github.png` | Destination, selected files and a meaningful exact preview |
+| `cli-capture.png`, `cli-workflow.png`, `cli-trash-restore.png` | Current CLI output using synthetic files |
+
+Add browser captures when demonstrating behavior specific to the web workbench, including
+the full-width editor, compact publication confirmation, and saved-plan recovery. If
+adding or retiring linked images, update the explicit image inventory in
+`tests/test_documentation.py` and verify relative links and alt text. Do not insert
+handwritten media into the generated README index.
+
+Record a short demonstration with a disposable workspace and disposable GitHub
+repositories. Show capture in one workspace, sending notes from two categories, the
+combined README and note preview, the resulting draft PR, and the generated links.
+Demonstrate a second saved destination and optionally the browser's saved-publication
+view. A failed publication should be reproduced through the controlled canary or a
+disposable test, not by breaking a real account's authentication. Do not record
+credentials, private repositories, personal notes, or unrelated local paths.
+
+Store a video link in the README once a stable, approved URL is available. Keep the
+README as an overview, not a transcript. Record the source revision, host, interface,
+and verification result for media. Synthetic screenshots and manually verified
+screenshots must not be described as equivalent evidence.
 
 ## Contribution workflow
 
