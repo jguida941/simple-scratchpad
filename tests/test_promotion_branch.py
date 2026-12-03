@@ -83,7 +83,9 @@ class LocalGitHub:
 
 def prepared_promotion(tmp_path: Path, branch: str | None):
     remote = LocalGitHub(tmp_path)
-    application = ScratchpadApplication(tmp_path / "workspace")
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    application = ScratchpadApplication(workspace)
     application.initialize("Branch regression", preset="personal")
     application.config.add_destination(GitHubDestination("docs", "owner/repo", "docs", branch))
     artifact = application.create(ArtifactDraft("ideas", "Publish", "new note"))
