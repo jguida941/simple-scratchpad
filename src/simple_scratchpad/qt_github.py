@@ -6,6 +6,7 @@ from PySide6 import QtCore, QtWidgets
 
 from .github_api import GitHubApiClient, GitHubApiError, GitHubRepository
 from .models import GitHubDestination
+from .qt_widgets import WrappingLabel
 
 
 class GitHubDestinationDialog(QtWidgets.QDialog):
@@ -38,16 +39,15 @@ class GitHubDestinationDialog(QtWidgets.QDialog):
         layout.setSpacing(16)
         title = QtWidgets.QLabel(f"{action} a GitHub destination")
         title.setProperty("role", "helpTitle")
-        explanation = QtWidgets.QLabel(
-            "Connect GitHub, then choose a repository, branch, and folder. "
-            "Simple Scratchpad does not store your GitHub credentials."
+        explanation = WrappingLabel(
+            "Choose a repository, branch, and folder. Sign-in is handled by GitHub CLI."
         )
-        explanation.setWordWrap(True)
+        explanation.setProperty("role", "muted")
         layout.addWidget(title)
         layout.addWidget(explanation)
 
         connection = QtWidgets.QHBoxLayout()
-        self.connection_state = QtWidgets.QLabel("Checking GitHub connection…")
+        self.connection_state = WrappingLabel("Checking GitHub connection…")
         self.connection_state.setObjectName("githubConnectionState")
         self.connection_state.setProperty("role", "muted")
         self.connect_button = QtWidgets.QPushButton("Connect GitHub…")
@@ -68,6 +68,7 @@ class GitHubDestinationDialog(QtWidgets.QDialog):
         self.name = QtWidgets.QLineEdit()
         self.name.setObjectName("githubDestinationName")
         self.name.setPlaceholderText("Local label, such as course-notes")
+        self.name.setToolTip("A local label; it does not change the repository or folder.")
         if initial is not None:
             self.name.setText(initial.name)
         self.name.textEdited.connect(self._name_edited)
@@ -123,13 +124,8 @@ class GitHubDestinationDialog(QtWidgets.QDialog):
         form.addRow("Catalog file", self.catalog_path)
         form.addRow("", self.use_existing_readme_index)
         form.addRow("Marker ID", self.catalog_marker)
-        marker_help = QtWidgets.QLabel(
-            "The marker ID selects the managed section of the catalog. "
-            "Use the existing README index button for Scratchpad's original markers."
-        )
-        marker_help.setWordWrap(True)
+        marker_help = WrappingLabel("Marker ID identifies the index section to update.")
         marker_help.setProperty("role", "muted")
-        marker_help.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum)
         form.addRow("", marker_help)
         form.addRow("Include files", self.catalog_format)
         form.addRow("", self.catalog_create)
@@ -146,21 +142,6 @@ class GitHubDestinationDialog(QtWidgets.QDialog):
         self.catalog_path.textChanged.connect(self._catalog_enabled)
         self._catalog_enabled()
 
-        name_help = QtWidgets.QLabel(
-            "Saved name is only a label inside Scratchpad. It does not change the "
-            "repository, branch, or folder selected below."
-        )
-        name_help.setWordWrap(True)
-        name_help.setProperty("role", "muted")
-        layout.addWidget(name_help)
-
-        self.choice_help = QtWidgets.QLabel(
-            "Only active repositories where your connected account can push are offered. "
-            "Folders come from the selected branch."
-        )
-        self.choice_help.setWordWrap(True)
-        self.choice_help.setProperty("role", "muted")
-        layout.addWidget(self.choice_help)
         buttons = QtWidgets.QDialogButtonBox(
             QtWidgets.QDialogButtonBox.Save | QtWidgets.QDialogButtonBox.Cancel
         )

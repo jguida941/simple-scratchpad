@@ -18,7 +18,8 @@ from .desktop_design import (
     LIBRARY_WIDTH,
     NAVIGATION_ROW_HEIGHT,
 )
-from .mode_catalog import ModeDefinition, mode_definitions
+from .mode_catalog import ModeDefinition, navigation_definitions
+from .qt_widgets import ElidedLabel, WrappingLabel
 from .models import (
     ArtifactKind,
     ArtifactRecord,
@@ -49,7 +50,7 @@ class ModeNavigation(QtWidgets.QListWidget):
         item = QtWidgets.QListWidgetItem(definition.label)
         item.setData(QtCore.Qt.UserRole, definition)
         item.setSizeHint(QtCore.QSize(0, NAVIGATION_ROW_HEIGHT))
-        item.setToolTip(f"Open {definition.label}")
+        item.setToolTip(definition.description or f"Open {definition.label}")
         self.addItem(item)
 
     def currentData(self) -> str | None:  # noqa: N802 - QComboBox compatibility
@@ -88,11 +89,10 @@ class LibraryPanel(QtWidgets.QWidget):
         orientation.setSpacing(4)
         eyebrow = QtWidgets.QLabel("WORKSPACE")
         eyebrow.setProperty("role", "eyebrow")
-        self.workspace_name = QtWidgets.QLabel(root_name)
+        self.workspace_name = ElidedLabel(root_name)
         self.workspace_name.setObjectName("workspaceName")
         self.workspace_name.setProperty("role", "regionTitle")
         self.workspace_name.setToolTip(root_path)
-        self.workspace_name.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
         self.local_badge = QtWidgets.QLabel("Local files")
         self.local_badge.setObjectName("localBadge")
         self.local_badge.setToolTip("Notes are stored in this workspace on your computer")
@@ -110,13 +110,8 @@ class LibraryPanel(QtWidgets.QWidget):
         library_label.setProperty("role", "eyebrow")
         views_layout.addWidget(library_label)
         self.mode_navigation = ModeNavigation()
-        all_definition = ModeDefinition("all", "All notes", None)
-        self.mode_navigation.add_definition(all_definition)
-        configured = mode_definitions(enabled_modes)
-        for definition in configured:
+        for definition in navigation_definitions(enabled_modes, include_help=True):
             self.mode_navigation.add_definition(definition)
-        help_definition = ModeDefinition("help", "Getting Started", None, view="help")
-        self.mode_navigation.add_definition(help_definition)
         navigation_height = min(
             self.mode_navigation.count() * NAVIGATION_ROW_HEIGHT + 2,
             NAVIGATION_ROW_HEIGHT * 8 + 2,
@@ -188,44 +183,11 @@ class CollectionPanel(QtWidgets.QWidget):
         header.setSectionResizeMode(0, QtWidgets.QHeaderView.Stretch)
         layout.addWidget(self.notes_tree, 1)
 
-    def set_result_count(self, count: int, *, query: bool = False) -> None:
-        noun = "note" if count == 1 else "notes"
+    def set_result_count(self, count: int, *, query: bool = False, all_files: bool = False) -> None:
+        singular = "file" if all_files else "note"
+        noun = singular if count == 1 else f"{singular}s"
         suffix = " found" if query else ""
         self.result_count.setText(f"{count} {noun}{suffix}")
-
-
-class WelcomeLabel(QtWidgets.QLabel):
-    """Reserve the height of wrapped text at the current width and font."""
-
-    def __init__(self, text: str) -> None:
-        super().__init__(text)
-        self.setTextFormat(QtCore.Qt.PlainText)
-        self.setWordWrap(True)
-        policy = QtWidgets.QSizePolicy(
-            QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum
-        )
-        policy.setHeightForWidth(True)
-        self.setSizePolicy(policy)
-
-    def _fit_text(self) -> None:
-        if self.width() <= 0:
-            return
-        height = self.heightForWidth(self.width())
-        if height >= 0 and self.minimumHeight() != height:
-            self.setMinimumHeight(height)
-
-    def resizeEvent(self, event) -> None:
-        super().resizeEvent(event)
-        self._fit_text()
-
-    def changeEvent(self, event) -> None:
-        super().changeEvent(event)
-        if event.type() in (QtCore.QEvent.FontChange, QtCore.QEvent.StyleChange):
-            self._fit_text()
-
-    def setText(self, text: str) -> None:
-        super().setText(text)
-        self._fit_text()
 
 
 class EditorPanel(QtWidgets.QWidget):
@@ -277,10 +239,10 @@ class EditorPanel(QtWidgets.QWidget):
         content_layout.setSpacing(16)
         eyebrow = QtWidgets.QLabel("LOCAL-FIRST NOTES")
         eyebrow.setProperty("role", "eyebrow")
-        self.empty_title = WelcomeLabel("Your writing space is ready")
+        self.empty_title = WrappingLabel("Your writing space is ready")
         self.empty_title.setObjectName("emptyStateTitle")
         self.empty_title.setProperty("role", "helpTitle")
-        self.empty_message = WelcomeLabel(
+        self.empty_message = WrappingLabel(
             "Create a note, task, code snippet, or research entry. Your source remains an "
             "ordinary Markdown or text file in this workspace."
         )

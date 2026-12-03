@@ -96,7 +96,7 @@ MIDNIGHT = DesktopTheme(
     background="#0d1117",
     surface="#161b22",
     surface_raised="#1c2330",
-    editor="#0d1117",
+    editor="#161b22",
     border="#2d3648",
     border_strong="#3d4a63",
     text="#e6edf3",
@@ -302,8 +302,14 @@ QLabel[role="helpTitle"] {{
     font-size: {title}px;
     font-weight: 700;
 }}
-QLabel#kindBadge,
 QLabel#localBadge {{
+    background: transparent;
+    border: 0;
+    color: {theme.text_secondary};
+    font-size: {meta}px;
+    padding: 0;
+}}
+QLabel#kindBadge {{
     background: {theme.surface_raised};
     border: 1px solid {theme.border};
     border-radius: {theme.radius_control}px;
@@ -612,6 +618,7 @@ QSplitter::handle {{
 QSplitter#workspaceSplitter::handle {{
     background: {theme.border};
     width: 6px;
+    margin: 0 2px;
 }}
 QSplitter#workspaceSplitter::handle:hover {{
     background: {theme.focus};
@@ -621,7 +628,7 @@ QSplitter#promotionWorkflowSplitter::handle {{
     width: {GRID * 2}px;
 }}
 QSplitter#librarySplitter::handle:vertical {{
-    background: {theme.border_strong};
+    background: {theme.border};
     height: 6px;
     margin: 2px 0;
 }}
