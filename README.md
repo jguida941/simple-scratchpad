@@ -120,8 +120,9 @@ markers, including this guide, remains handwritten.
 
 <!-- SCRATCHPAD_INDEX_START -->
 
-### Scratchpad Smoke Test
+### Scratchpad Smoke
 
 - [Existing smoke note](scratchpad-smoke/notes/existing-note.md)
+- [Qt smoke test](scratchpad-smoke/notes/qt-smoke-test.md)
 
 <!-- SCRATCHPAD_INDEX_END -->
