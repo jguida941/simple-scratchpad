@@ -2,25 +2,47 @@
 
 [![CI](https://github.com/jguida941/simple-scratchpad/actions/workflows/ci.yml/badge.svg)](https://github.com/jguida941/simple-scratchpad/actions/workflows/ci.yml)
 
-A local-first place to capture notes, tasks, snippets, and research without giving up plain,
-portable files. Use the terminal, native desktop app, or local web workbench; all three share the
-same storage, search, editing, trash, configuration, and publication rules.
+Simple Scratchpad is a central workspace for notes, tasks, code snippets, and research across
+multiple projects and GitHub repositories. Capture everything in one place, organize it into
+searchable collections, and send selected material to the repositories where it belongs through
+reviewed draft pull requests.
 
-> Capture first. Organize when there is a reason to.
+Automatically maintain Markdown indexes for your workspace, including a complete index, filtered
+project catalogs, or a live index in an existing README without overwriting its handwritten
+content.
+
+Use the native desktop app, local browser interface, or command line. All three work with the same
+workspace, and your notes remain ordinary Markdown or plain-text files.
+
+> One workspace. Multiple projects. Your files stay yours.
 
 ![Simple Scratchpad desktop workbench showing a searchable collection and Markdown preview](docs/images/gui-overview.png)
 
 ## Why it is useful
 
 - **Your files remain useful without the app.** Markdown and plain text are canonical.
-- **Everything can live together or beside a project.** A workspace can keep a complete `INDEX.md`,
-  filtered project catalogs, and an optional README summary at the same time.
+- **One hub for multiple repositories.** Save GitHub destinations, select notes from your central
+  workspace, and publish them without moving your original files or switching projects.
+- **Automatically organize your workspace.** Maintain a complete `INDEX.md`, filtered catalogs,
+  and an optional generated section in an existing README at the same time.
 - **Editing stays in the interface you chose.** Create, edit, search, move, trash, restore, and
   configure from the CLI, desktop app, or browser workbench.
 - **Different work gets different structure.** Notes, tasks, code snippets, and research add useful
   metadata without hiding the readable source file.
 - **Publishing is reviewed.** A GitHub promotion prepares an exact diff and requires a separate
   confirmation before it creates a draft pull request; the Scratchpad source stays in place.
+
+## How it works
+
+1. **Capture** notes, tasks, snippets, and research from any interface.
+2. **Organize** by folder, mode, tags, and status; search your collection and generate linked Markdown
+   catalogs.
+3. **Publish** selected files to a saved GitHub repository and folder, review the proposed changes,
+   and confirm a draft pull request.
+
+Catalogs describe the selected local workspace. Publishing copies selected files to the destination;
+it does not yet regenerate that repository's README or catalog. You can also run Scratchpad inside
+a project checkout to maintain its own local index.
 
 ## Quick start
 

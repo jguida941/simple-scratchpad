@@ -109,3 +109,4 @@ class PromotionPlan:
     preview_sha256: str | None = None
     branch: str | None = None
     pull_request_url: str | None = None
+    preview_base_branch: str | None = None

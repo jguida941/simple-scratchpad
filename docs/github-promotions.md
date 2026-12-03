@@ -47,8 +47,10 @@ Clone the destination and print the exact diff:
 scratchpad promote preview 20260815T120000Z-a1b2c3d4e5
 ```
 
-The preview binds the destination HEAD and the diff hash. The desktop prepared state and final
-Cancel-default confirmation repeat the exact repository, branch, folder, and target filenames.
+The preview checks out the configured destination base branch and binds its name, HEAD, and
+the diff hash. When no base branch is configured, the preview resolves the repository's default
+branch and pins that branch for submission. The desktop prepared state and final Cancel-default
+confirmation repeat the exact repository, branch, folder, and target filenames.
 Review the complete output. Preparing a plan alone cannot submit it.
 
 Create a draft pull request only after review:
@@ -61,12 +63,14 @@ Before writing, Scratchpad verifies that:
 
 - every source artifact still matches its prepared checksum;
 - every promotion payload still matches;
-- destination HEAD still equals the previewed revision;
+- the checked-out branch is the previewed destination base and its HEAD still equals the
+  previewed revision;
 - the newly calculated diff exactly matches the preview hash;
 - no two selected artifacts resolve to the same target filename;
 - the destination actually has content changes.
 
 If any check fails, no pull request is created. Prepare or preview again after reviewing the change.
+Plans previewed before base-branch binding was introduced must be previewed again before submission.
 Successful submission creates a new `scratchpad/<plan-id>` branch and a draft pull request. It never
 pushes directly to the base branch.
 

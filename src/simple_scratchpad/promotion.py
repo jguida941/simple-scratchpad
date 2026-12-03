@@ -73,6 +73,8 @@ class PromotionService:
             document["base_revision"] = plan.base_revision
         if plan.preview_sha256:
             document["preview_sha256"] = plan.preview_sha256
+        if plan.preview_base_branch:
+            document["preview_base_branch"] = plan.preview_base_branch
         files: list[dict[str, str]] = []
         for item in plan.files:
             files.append(
@@ -156,6 +158,9 @@ class PromotionService:
                 str(raw["preview_sha256"]) if raw.get("preview_sha256") else None,
                 str(raw["branch"]) if raw.get("branch") else None,
                 str(raw["pull_request_url"]) if raw.get("pull_request_url") else None,
+                preview_base_branch=(
+                    str(raw["preview_base_branch"]) if raw.get("preview_base_branch") else None
+                ),
             )
         except PromotionError:
             raise
@@ -196,11 +201,35 @@ class PromotionService:
             raise PromotionError(f"command failed ({' '.join(args)}): {result.stderr.strip() or result.stdout.strip()}")
         return result
 
+    def _clone_base(
+        self,
+        repository: str,
+        checkout: Path,
+        branch: str | None,
+        *,
+        shallow: bool = False,
+    ) -> str:
+        options: list[str] = []
+        if branch is not None:
+            options.extend(["--branch", branch])
+        if shallow:
+            options.extend(["--depth", "1"])
+        command = ["gh", "repo", "clone", repository, str(checkout)]
+        if options:
+            command.extend(["--", *options])
+        self._run(command)
+        actual = self._run(["git", "branch", "--show-current"], cwd=checkout).stdout.strip()
+        if not actual or (branch is not None and actual != branch):
+            raise PromotionError("could not check out the intended destination base branch")
+        return actual
+
     def preview(self, identity: str) -> str:
         plan = self.read(identity)
         with tempfile.TemporaryDirectory(prefix="scratchpad-promotion-preview-") as raw:
             checkout = Path(raw) / "target"
-            self._run(["gh", "repo", "clone", plan.destination.repository, str(checkout), "--", "--depth", "1"])
+            base_branch = self._clone_base(
+                plan.destination.repository, checkout, plan.destination.base_branch, shallow=True
+            )
             base_revision = self._run(["git", "rev-parse", "HEAD"], cwd=checkout).stdout.strip()
             diff = self.render_diff(plan, checkout)
         digest = hashlib.sha256(diff.encode("utf-8")).hexdigest()
@@ -210,6 +239,7 @@ class PromotionService:
             state="previewed",
             base_revision=base_revision,
             preview_sha256=digest,
+            preview_base_branch=base_branch,
         )
         self._write_manifest(previewed)
         return diff
@@ -220,24 +250,28 @@ class PromotionService:
         plan = self.read(identity)
         if plan.state == "submitted":
             raise PromotionError(f"promotion was already submitted: {plan.pull_request_url}")
-        if plan.state != "previewed" or not plan.base_revision or not plan.preview_sha256:
-            raise PromotionError("preview the exact destination diff before submitting")
+        if (
+            plan.state != "previewed"
+            or not plan.base_revision
+            or not plan.preview_sha256
+            or not plan.preview_base_branch
+        ):
+            raise PromotionError("preview the exact destination diff and base branch before submitting")
+        if plan.destination.base_branch and plan.destination.base_branch != plan.preview_base_branch:
+            raise PromotionError("the previewed base branch does not match the destination")
         self._verify_sources(plan)
         with tempfile.TemporaryDirectory(prefix="scratchpad-promotion-submit-") as raw:
             checkout = Path(raw) / "target"
             self._run(["gh", "auth", "status"])
-            self._run(["gh", "repo", "clone", plan.destination.repository, str(checkout)])
+            base_branch = self._clone_base(
+                plan.destination.repository, checkout, plan.preview_base_branch
+            )
             current_revision = self._run(["git", "rev-parse", "HEAD"], cwd=checkout).stdout.strip()
             if current_revision != plan.base_revision:
                 raise PromotionError("the destination changed after preview; prepare a new exact preview")
             current_diff = self.render_diff(plan, checkout)
             if hashlib.sha256(current_diff.encode("utf-8")).hexdigest() != plan.preview_sha256:
                 raise PromotionError("the exact destination diff changed after preview")
-            base_branch = plan.destination.base_branch
-            if not base_branch:
-                base_branch = self._run(["git", "branch", "--show-current"], cwd=checkout).stdout.strip()
-            if not base_branch:
-                raise PromotionError("could not determine the destination repository's base branch")
             branch = f"scratchpad/{plan.id}"
             self._run(["git", "checkout", "-b", branch], cwd=checkout)
             for item in plan.files:
