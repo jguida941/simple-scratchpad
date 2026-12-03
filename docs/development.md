@@ -50,6 +50,21 @@ The maintained browser source follows public guidance from
 Prettier owns formatting and ESLint owns JavaScript lint. Mode names and field schemas come from the
 server response; JavaScript does not maintain a second mode-to-kind table.
 
+## Browser layout verification
+
+The optional browser smoke script exercises the real loopback app at 1440px and 1040px
+using a disposable workspace. It verifies the full-width editor, focus, workspace name,
+local status, file filters, save, and destination settings. The Linux web CI job installs
+Playwright for verification only and uses the runner's existing Chrome or Chromium executable.
+It does not add browser automation dependencies to the Scratchpad application environment.
+
+To run the check manually, use a separate verification environment with the web extra
+and Playwright installed, and an existing Chromium or Chrome binary:
+
+```console
+python scripts/verify_browser_layout.py --browser /path/to/chrome
+```
+
 ## Full local preflight
 
 ```console
@@ -65,9 +80,56 @@ git diff --check
 Run setup a second time and require `dependency installation skipped`. Tests, screenshots,
 package inspection, and canaries must use disposable synthetic workspaces.
 
+## Branch and release policy
+
+The only long-lived branches are `development` and `main`.
+
+- `development` is the integration workspace. Commit and push coherent changes freely.
+  Run relevant local tests while developing. Neither a push nor a pull-request update
+  starts the hosted matrix.
+- `main` contains released, qualified code. Do not develop directly on it or merge
+  an unqualified development revision. Use a reviewed release PR from development.
+- Temporary publishing or experiment branches are not release branches. Never merge
+  synthetic test notes into main. Retire temporary branches after their evidence and
+  any unique work are accounted for.
+
+### Qualify a release batch
+
+When a batch is ready for main, run the applicable local preflight, inspect the
+complete release diff, choose the release version, and stop changing development
+while it is being qualified. Ensure main is an ancestor of the candidate.
+
+In Actions, select **CI**, **Run workflow**, and branch **development**, or use:
+
+```console
+gh workflow run ci.yml --ref development
+```
+
+This is the single explicitly requested full qualification run. Do not start a
+second run just because a job is queued. Retry failed jobs only when the revision is
+unchanged and the failure was transient. For a code correction, commit the repair,
+then explicitly qualify the new batch. No required checks may be skipped.
+
+The workflow admits only the selected development commit and its current main
+base before scheduling the platform matrix. Its final Release gate verifies every
+required job, the exact Git tree, and that neither branch moved. A cancelled,
+skipped, failed, or stale run does not qualify a release.
+
+Open a release PR from development to main. Record the passing run URL, exact
+candidate commit, tree, main base and version in the PR. Review the diff and verify
+that the PR head and main base still match the qualification. If either changed,
+qualify again. Merge without changing the qualified tree, then verify the merged
+main tree matches the reviewed tree. Fast-forward development to main before
+starting the next batch. Promotion does not repeat the already qualified matrix.
+
+Keep main protected and require the **Release gate** check for the exact candidate
+revision, plus an up-to-date PR. Repository branch protection is an owner-managed
+setting, independent of this workflow. Never bypass protection or treat the
+absence of a workflow run as a passing check.
+
 ## Continuous integration
 
-GitHub Actions runs:
+The manually requested release qualification runs:
 
 - core, CLI, web, documentation, and safety tests on Linux, macOS, and Windows with Python 3.10,
   3.12, and 3.14;
@@ -91,5 +153,6 @@ Windows systems. Record the revision, environment, result, and screenshots.
 ## Contribution workflow
 
 For a behavior change, add a regression test that fails on the previous implementation, keep a
-nearby valid case passing, make the smallest focused repair, and run the relevant tests plus the full
-preflight before release. Report any platform or interface surface that was not executed.
+nearby valid case passing, make the smallest focused repair, and run the relevant tests locally.
+Batch hosted verification at release qualification, not on each development commit. Report any
+platform or interface surface that was not executed.

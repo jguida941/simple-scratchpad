@@ -188,8 +188,7 @@ class WorkbenchController {
         const definition = this.state.modeDefinition();
 
         if (definition?.view !== 'artifacts') {
-            const firstArtifactMode = this.state.workspace.modes.find((mode) => mode.artifact_kind);
-            this.state.activeMode = firstArtifactMode?.id || this.state.activeMode;
+            this.state.activeMode = 'all';
             this.state.clearArtifact();
             this.renderer.mode(this.state.activeMode, this.state.modeDefinition());
             this.renderer.editor(this.state);
@@ -556,9 +555,11 @@ class WorkbenchController {
 
     openNewDialog() {
         const dialog = document.getElementById('newDialog');
+        const selectableModes = this.state.workspace.modes.filter((mode) => mode.artifact_kind);
+        const fallback = selectableModes.find((mode) => mode.id === 'notes') || selectableModes[0];
         document.getElementById('newMode').value = this.state.modeDefinition()?.artifact_kind
             ? this.state.activeMode
-            : 'notes';
+            : fallback?.id || '';
         this.updateNewModeFields();
         dialog.showModal();
         document.getElementById('newTitle').focus();
@@ -725,6 +726,14 @@ class WorkbenchController {
                     repository: value('repository'),
                     directory: value('directory'),
                     base_branch: value('base_branch') || null,
+                    catalog_path: value('catalog_path') || null,
+                    catalog_marker: value('catalog_marker') || 'scratchpad',
+                    catalog_create:
+                        Boolean(value('catalog_path')) && value('catalog_create') === 'yes',
+                    catalog_format: value('catalog_format'),
+                    catalog_preserve_categories:
+                        Boolean(value('catalog_path')) &&
+                        value('catalog_preserve_categories') === 'yes',
                 };
             }
 
@@ -912,8 +921,9 @@ class WorkbenchController {
                 return item.name === document.getElementById('promotionDestination').value;
             });
             const target = destination?.directory || 'repository root';
+            const catalog = destination?.catalog_path ? ` and ${destination.catalog_path}` : '';
             document.getElementById('promotionState').textContent =
-                `Prepared ${paths.length} ${paths.length === 1 ? 'note' : 'notes'} for ${target}`;
+                `Prepared ${paths.length} ${paths.length === 1 ? 'note' : 'notes'} for ${target}${catalog}`;
             document.getElementById('submitPromotionButton').disabled = false;
         } catch (error) {
             this.reportError(error);

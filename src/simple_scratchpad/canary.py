@@ -128,8 +128,15 @@ def _prepare_destination(base: Path, environment: dict[str, str]) -> Path:
         cwd=seed,
         environment=environment,
     )
-    (seed / "README.md").write_text("# Synthetic destination\n", encoding="utf-8")
-    _checked(["git", "add", "README.md"], cwd=seed, environment=environment)
+    (seed / "README.md").write_bytes(
+        b"# Synthetic destination\n\nOwner introduction.\n\n"
+        b"<!-- SCRATCHPAD_INDEX_START -->\n\n"
+        b"- [Existing destination note](docs/notes/existing.md)\n\n"
+        b"<!-- SCRATCHPAD_INDEX_END -->\n\nOwner footer.\n"
+    )
+    (seed / "docs" / "notes").mkdir(parents=True)
+    (seed / "docs" / "notes" / "existing.md").write_bytes(b"# Existing destination note\n")
+    _checked(["git", "add", "README.md", "docs/notes/existing.md"], cwd=seed, environment=environment)
     _checked(["git", "commit", "-m", "Initialize synthetic destination"], cwd=seed, environment=environment)
     _checked(["git", "branch", "-M", "main"], cwd=seed, environment=environment)
     _checked(["git", "init", "--bare", str(remote)], cwd=base, environment=environment)
@@ -387,6 +394,9 @@ def main(argv: list[str] | None = None) -> int:
         environment["PATH"] = f"{tools}{os.pathsep}{environment.get('PATH', '')}"
         environment["VISUAL"] = "canary-editor"
         environment["EDITOR"] = "canary-editor"
+        environment["GIT_CONFIG_COUNT"] = "1"
+        environment["GIT_CONFIG_KEY_0"] = "core.autocrlf"
+        environment["GIT_CONFIG_VALUE_0"] = "false"
         environment["GIT_AUTHOR_NAME"] = "Scratchpad Canary"
         environment["GIT_AUTHOR_EMAIL"] = "scratchpad-canary@example.invalid"
         environment["GIT_COMMITTER_NAME"] = "Scratchpad Canary"
@@ -627,6 +637,71 @@ def main(argv: list[str] | None = None) -> int:
         submitted = run(["promote", "submit", promotion_id, "--yes"])
         if "https://github.invalid/" not in submitted.stdout:
             raise AssertionError("promotion submission did not return the synthetic draft PR URL")
+
+        # Exercise the public CLI's catalog-enabled path using a separate plan.
+        # The destination is still the same disposable bare Git repository.
+        from .promotion import PromotionService
+        from .application import ScratchpadApplication
+
+        def remote_bytes(ref: str, relative: str) -> bytes:
+            return subprocess.check_output(
+                ["git", "--git-dir", str(remote), "show", f"{ref}:{relative}"],
+                cwd=base, env=environment,
+            )
+
+        base_revision = _checked(
+            ["git", "--git-dir", str(remote), "rev-parse", "refs/heads/main"],
+            cwd=base, environment=environment,
+        ).strip()
+        base_readme = remote_bytes("main", "README.md")
+        source_bytes = (root / "ideas/local-first-notes.md").read_bytes()
+        local_readme = (root / "README.md").read_bytes()
+        run([
+            "config", "destination", "add", "catalog-canary", "canary/destination",
+            "--directory", "docs/notes", "--base-branch", "main",
+            "--catalog-path", "README.md", "--catalog-marker", "legacy-readme",
+        ])
+        prepared_catalog = run([
+            "promote", "prepare", "--destination", "catalog-canary", "ideas/local-first-notes.md",
+        ])
+        catalog_id = prepared_catalog.stdout.split()[1].rstrip(".")
+        catalog_preview = run(["promote", "preview", catalog_id])
+        if (
+            "+++ b/README.md" not in catalog_preview.stdout
+            or "+++ b/docs/notes/local-first-notes.md" not in catalog_preview.stdout
+            or "[Local First Notes](docs/notes/local-first-notes.md)" not in catalog_preview.stdout
+        ):
+            raise AssertionError("catalog CLI preview did not expose the combined changes")
+        plans = PromotionService(ScratchpadApplication(root))
+        reviewed = plans.read(catalog_id)
+        run(["promote", "submit", catalog_id], expected=1)
+        run(["promote", "submit", catalog_id, "--yes"])
+        published = plans.read(catalog_id)
+        if not published.branch or published.state != "submitted":
+            raise AssertionError("catalog CLI plan did not record submission")
+        committed_readme = remote_bytes(published.branch, "README.md")
+        if readme_outside_index(committed_readme.decode("utf-8")) != readme_outside_index(
+            base_readme.decode("utf-8")
+        ):
+            raise AssertionError("catalog publication changed owner README bytes")
+        if (
+            b"[Existing destination note](docs/notes/existing.md)" not in committed_readme
+            or b"[Local First Notes](docs/notes/local-first-notes.md)" not in committed_readme
+            or remote_bytes(published.branch, "docs/notes/local-first-notes.md") != source_bytes
+        ):
+            raise AssertionError("catalog publication did not preserve and index the exact notes")
+        parent_and_tree = _checked(
+            ["git", "--git-dir", str(remote), "show", "-s", "--format=%P %T", published.branch],
+            cwd=base, environment=environment,
+        ).strip().split()
+        if parent_and_tree != [base_revision, reviewed.preview_tree]:
+            raise AssertionError("published Git tree or parent differs from the reviewed plan")
+        if (
+            remote_bytes("main", "README.md") != base_readme
+            or (root / "README.md").read_bytes() != local_readme
+            or (root / "ideas/local-first-notes.md").read_bytes() != source_bytes
+        ):
+            raise AssertionError("catalog promotion modified the base or local source")
 
         run(["doctor"])
         trashed = run(["trash", "put", "ideas/local-first-notes.md"])

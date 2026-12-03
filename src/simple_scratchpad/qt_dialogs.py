@@ -10,8 +10,10 @@ from .configuration import ConfigStore
 from .core import validate_index_markers
 from .desktop_commands import SHORTCUT_COMMANDS
 from .github_api import GitHubApiClient
+from .mode_catalog import available_mode_options
 from .models import ArtifactDraft, ArtifactKind, GitHubDestination, Projection
 from .qt_github import GitHubDestinationDialog
+from .qt_widgets import WrappingLabel
 
 
 class CaptureDialog(QtWidgets.QDialog):
@@ -270,11 +272,8 @@ class SettingsDialog(QtWidgets.QDialog):
         outer.setSpacing(16)
         heading = QtWidgets.QLabel("Workspace settings")
         heading.setProperty("role", "helpTitle")
-        explanation = QtWidgets.QLabel(
-            "Customize modes, categories, appearance, catalogs, and reviewed GitHub destinations. "
-            "Changes are validated and the previous file is backed up."
-        )
-        explanation.setWordWrap(True)
+        explanation = WrappingLabel("Changes apply to this workspace.")
+        explanation.setProperty("role", "muted")
         outer.addWidget(heading)
         outer.addWidget(explanation)
         self.tabs = QtWidgets.QTabWidget()
@@ -282,10 +281,13 @@ class SettingsDialog(QtWidgets.QDialog):
         self.tabs.tabBar().setObjectName("settingsTabBar")
         self.tabs.tabBar().setDrawBase(False)
         self.tabs.addTab(self._appearance_page(), "Appearance")
+        self.tabs.addTab(self._workspace_page(), "Workspace")
         self.tabs.addTab(self._shortcuts_page(), "Shortcuts")
-        self.tabs.addTab(self._github_page(), "GitHub")
+        self.github_page = self._github_page()
+        self.tabs.addTab(self.github_page, "GitHub")
         self.tabs.addTab(self._catalogs_page(), "Catalogs")
-        self.tabs.addTab(self._advanced_page(), "Advanced TOML")
+        self.advanced_page = self._advanced_page()
+        self.tabs.addTab(self.advanced_page, "Advanced TOML")
         outer.addWidget(self.tabs)
         buttons = QtWidgets.QDialogButtonBox(
             QtWidgets.QDialogButtonBox.Save | QtWidgets.QDialogButtonBox.Cancel
@@ -311,8 +313,7 @@ class SettingsDialog(QtWidgets.QDialog):
         layout.setSpacing(16)
         heading = QtWidgets.QLabel(title)
         heading.setProperty("role", "regionTitle")
-        help_text = QtWidgets.QLabel(explanation)
-        help_text.setWordWrap(True)
+        help_text = WrappingLabel(explanation)
         help_text.setProperty("role", "muted")
         layout.addWidget(heading)
         layout.addWidget(help_text)
@@ -320,14 +321,14 @@ class SettingsDialog(QtWidgets.QDialog):
 
     def _appearance_page(self) -> QtWidgets.QWidget:
         page, layout = self._task_page(
-            "Appearance and workspace",
-            "Editor text size affects note content only. Interface scale changes navigation, dialogs, and controls.",
+            "Display",
+            "Adjust reading size and interface size separately.",
         )
         form = QtWidgets.QFormLayout()
         form.setFieldGrowthPolicy(QtWidgets.QFormLayout.AllNonFixedFieldsGrow)
         form.setHorizontalSpacing(16)
         form.setVerticalSpacing(8)
-        form.setLabelAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
+        form.setLabelAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter)
         self.theme = QtWidgets.QComboBox()
         self.theme.addItems(["system", "light", "dark"])
         self.theme.setCurrentText(str(self.config.data["appearance"]["theme"]))
@@ -347,23 +348,69 @@ class SettingsDialog(QtWidgets.QDialog):
         self.font_scale.setToolTip(
             "Resize note, code, and preview text without changing the interface"
         )
-        self.modes = QtWidgets.QLineEdit(", ".join(self.config.enabled_modes))
-        self.default_mode = QtWidgets.QLineEdit(self.config.default_mode)
-        self.categories = QtWidgets.QLineEdit(", ".join(self.config.categories))
+        self.theme.setToolTip("Use the system appearance or choose light or dark.")
         form.addRow("Theme", self.theme)
         form.addRow("Editor text size", self.font_scale)
         form.addRow("Interface scale", self.interface_scale)
-        form.addRow("Enabled modes", self.modes)
-        form.addRow("Default mode", self.default_mode)
-        form.addRow("Categories", self.categories)
         layout.addLayout(form)
         layout.addStretch()
         return page
 
+    def _workspace_page(self) -> QtWidgets.QWidget:
+        page, layout = self._task_page(
+            "Workspace views",
+            "Choose the file types available in your sidebar.",
+        )
+        self.mode_options = available_mode_options(self.config.enabled_modes)
+        self.mode_checks: dict[str, QtWidgets.QCheckBox] = {}
+        grid = QtWidgets.QGridLayout()
+        grid.setHorizontalSpacing(16)
+        grid.setVerticalSpacing(8)
+        for index, mode in enumerate(self.mode_options):
+            check = QtWidgets.QCheckBox(mode.label)
+            check.setChecked(mode.id in self.config.enabled_modes)
+            check.setToolTip(mode.description or f"Enable {mode.label}")
+            self.mode_checks[mode.id] = check
+            grid.addWidget(check, index // 2, index % 2)
+        layout.addLayout(grid)
+        self.default_mode = QtWidgets.QComboBox()
+        self.default_mode.setToolTip("The file view shown when the workspace opens.")
+        self.categories = QtWidgets.QLineEdit(", ".join(self.config.categories))
+        self.categories.setToolTip("Separate folder categories with commas.")
+        form = QtWidgets.QFormLayout()
+        form.setHorizontalSpacing(16)
+        form.setVerticalSpacing(8)
+        form.addRow("Default view", self.default_mode)
+        form.addRow("Categories", self.categories)
+        layout.addLayout(form)
+        layout.addStretch()
+        self._sync_default_modes()
+        self.default_mode.setCurrentIndex(self.default_mode.findData(self.config.default_mode))
+        for check in self.mode_checks.values():
+            check.toggled.connect(self._sync_default_modes)
+        return page
+
+    def _enabled_modes(self) -> tuple[str, ...]:
+        # Preserve the owner's order and append newly enabled built-in modes.
+        order = dict.fromkeys((*self.config.enabled_modes, *self.mode_checks))
+        return tuple(
+            identity for identity in order
+            if identity in self.mode_checks and self.mode_checks[identity].isChecked()
+        )
+
+    def _sync_default_modes(self, *_args) -> None:
+        selected = self.default_mode.currentData()
+        labels = {mode.id: mode.label for mode in self.mode_options}
+        self.default_mode.clear()
+        for identity in self._enabled_modes():
+            self.default_mode.addItem(labels[identity], identity)
+        index = self.default_mode.findData(selected)
+        self.default_mode.setCurrentIndex(index if index >= 0 else 0)
+
     def _shortcuts_page(self) -> QtWidgets.QWidget:
         page, layout = self._task_page(
             "Keyboard shortcuts",
-            "Leave an override blank to use the platform default. Conflicting overrides are rejected.",
+            "Leave an override blank to use the default shortcut.",
         )
         self.shortcuts = QtWidgets.QTableWidget(0, 3)
         self.shortcuts.setObjectName("shortcutTable")
@@ -399,22 +446,24 @@ class SettingsDialog(QtWidgets.QDialog):
     def _github_page(self) -> QtWidgets.QWidget:
         page, layout = self._task_page(
             "GitHub destinations",
-            "Choose Add from GitHub to load repositories, branches, and folders from your connected account. "
-            "Saving opens Send to GitHub with that exact target selected.",
+            "Save a repository and folder for future publication.",
         )
-        self.destinations = QtWidgets.QTableWidget(0, 4)
+        self.destinations = QtWidgets.QTableWidget(0, 5)
         self.destinations.setObjectName("githubDestinationsTable")
         self._configure_table(self.destinations)
         self.destinations.setHorizontalHeaderLabels(
-            ["Saved name", "Repository", "Folder", "Base branch"]
+            ["Name", "Repository", "Folder", "Branch", "Catalog"]
         )
         header = self.destinations.horizontalHeader()
         header.setSectionResizeMode(0, QtWidgets.QHeaderView.Interactive)
         header.setSectionResizeMode(1, QtWidgets.QHeaderView.Stretch)
         header.setSectionResizeMode(2, QtWidgets.QHeaderView.Interactive)
         header.setSectionResizeMode(3, QtWidgets.QHeaderView.ResizeToContents)
-        self.destinations.setColumnWidth(0, 180)
-        self.destinations.setColumnWidth(2, 180)
+        self.destinations.setColumnWidth(0, 132)
+        self.destinations.setColumnWidth(2, 120)
+        header.setSectionResizeMode(4, QtWidgets.QHeaderView.Interactive)
+        self.destinations.setColumnWidth(4, 108)
+        self.destinations.setTextElideMode(QtCore.Qt.ElideRight)
         self.destinations.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
         self.destinations.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
         for destination in self.config.destinations:
@@ -425,7 +474,11 @@ class SettingsDialog(QtWidgets.QDialog):
                     destination.repository,
                     destination.directory,
                     destination.base_branch or "",
+                    destination.catalog_path or "Off",
                 ],
+            )
+            self.destinations.item(self.destinations.rowCount() - 1, 0).setData(
+                QtCore.Qt.UserRole, destination.catalog_fields()
             )
         self._clear_table_selection(self.destinations)
         layout.addWidget(self.destinations, 1)
@@ -452,7 +505,7 @@ class SettingsDialog(QtWidgets.QDialog):
     def _catalogs_page(self) -> QtWidgets.QWidget:
         page, layout = self._task_page(
             "Catalog projections",
-            "Choose which generated indexes Scratchpad maintains and where each marker-owned projection is written.",
+            "Choose the Markdown indexes generated from your local workspace.",
         )
         self.projections = QtWidgets.QTableWidget(0, 6)
         self.projections.setObjectName("catalogProjectionsTable")
@@ -477,7 +530,7 @@ class SettingsDialog(QtWidgets.QDialog):
         return page
 
     def focus_github_destinations(self) -> None:
-        self.tabs.setCurrentIndex(2)
+        self.tabs.setCurrentWidget(self.github_page)
         self.add_destination_button.setFocus(QtCore.Qt.OtherFocusReason)
 
     def _add_github_destination(self) -> None:
@@ -503,9 +556,11 @@ class SettingsDialog(QtWidgets.QDialog):
                 destination.repository,
                 destination.directory,
                 destination.base_branch or "",
+                destination.catalog_path or "Off",
             ],
         )
         row = self.destinations.rowCount() - 1
+        self.destinations.item(row, 0).setData(QtCore.Qt.UserRole, destination.catalog_fields())
         self.destinations.setCurrentCell(row, 0)
         self._preferred_destination_name = destination.name
 
@@ -542,17 +597,22 @@ class SettingsDialog(QtWidgets.QDialog):
                 destination.repository,
                 destination.directory,
                 destination.base_branch or "",
+                destination.catalog_path or "Off",
             ],
         )
+        self.destinations.item(row, 0).setData(QtCore.Qt.UserRole, destination.catalog_fields())
         self.destinations.setCurrentCell(row, 0)
         self._preferred_destination_name = destination.name
 
     def _destination_from_row(self, row: int) -> GitHubDestination:
+        item = self.destinations.item(row, 0)
+        fields = item.data(QtCore.Qt.UserRole) if item else None
         return GitHubDestination(
             self._cell(self.destinations, row, 0),
             self._cell(self.destinations, row, 1),
             self._cell(self.destinations, row, 2),
             self._cell(self.destinations, row, 3) or None,
+            **(fields or {}),
         )
 
     def preferred_destination_name(self) -> str | None:
@@ -632,16 +692,11 @@ class SettingsDialog(QtWidgets.QDialog):
         return tuple(item.strip() for item in value.split(",") if item.strip())
 
     def save(self) -> None:
-        if self.tabs.currentIndex() == 4 and self.raw_editor.toPlainText() != self._initial_raw:
+        if self.tabs.currentWidget() is self.advanced_page and self.raw_editor.toPlainText() != self._initial_raw:
             self.store.save_raw(self.raw_editor.toPlainText())
             return
         destinations = [
-            GitHubDestination(
-                self._cell(self.destinations, row, 0),
-                self._cell(self.destinations, row, 1),
-                self._cell(self.destinations, row, 2),
-                self._cell(self.destinations, row, 3) or None,
-            )
+            self._destination_from_row(row)
             for row in range(self.destinations.rowCount())
         ]
         projections = [
@@ -663,8 +718,8 @@ class SettingsDialog(QtWidgets.QDialog):
             if value:
                 shortcuts[command_id] = value
         self.store.update_user_settings(
-            default_mode=self.default_mode.text().strip(),
-            enabled_modes=self._csv(self.modes.text()),
+            default_mode=str(self.default_mode.currentData() or ""),
+            enabled_modes=self._enabled_modes(),
             categories=self._csv(self.categories.text()),
             theme=self.theme.currentText(),
             interface_scale=self.interface_scale.value(),

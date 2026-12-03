@@ -443,3 +443,121 @@ def test_github_destination_setup_uses_api_choices_instead_of_blank_path_cells(
         assert table.verticalHeader().isHidden()
         assert not table.showGrid()
         assert table.currentItem() is None
+
+
+@pytest.mark.gui
+@pytest.mark.parametrize("preserve_categories", [False, True])
+def test_qt_catalog_configuration_preview_and_submission_use_shared_service(
+    qtbot, tmp_path, monkeypatch, preserve_categories
+):
+    from promotion_support import LocalGitHub
+    from test_destination_catalog import seed_catalog
+
+    class FakeGitHub:
+        def account(self):
+            return GitHubAccount("octocat", "The Octocat")
+
+        def repositories(self):
+            return (GitHubRepository("owner/project", "release/notes", True, False, True),)
+
+        def branches(self, repository):
+            return ("main", "release/notes")
+
+        def directories(self, repository, branch):
+            return (GitHubDirectory(""), GitHubDirectory("docs"))
+
+    remote = LocalGitHub(tmp_path)
+    seed_catalog(remote)
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    repo = ScratchpadRepository(workspace)
+    repo.initialize("Qt destination catalog")
+    note = repo.create(CreateNoteRequest("ideas", "Qt note", "Body"))
+    research = repo.create(CreateNoteRequest("research", "Qt research", "Research"))
+    settings = SettingsDialog(repo.projection_manager.config, github_client=FakeGitHub())
+    qtbot.addWidget(settings)
+
+    def enter_catalog(dialog):
+        dialog.refresh_repositories()
+        dialog.repository.setCurrentIndex(0)
+        dialog.name.setText("work")
+        dialog.branch.setCurrentText("release/notes")
+        dialog.directory.setCurrentIndex(dialog.directory.findData("docs"))
+        dialog.use_existing_readme_index.click()
+        assert dialog.catalog_path.text() == "README.md"
+        assert dialog.catalog_marker.text() == "legacy-readme"
+        assert not dialog.catalog_create.isChecked()
+        dialog.catalog_marker.setText("notes")
+        assert dialog.catalog_create.isEnabled()
+        assert dialog.catalog_preserve_categories.isEnabled()
+        dialog.catalog_preserve_categories.setChecked(preserve_categories)
+        dialog.save_button.click()
+        return dialog.result()
+
+    monkeypatch.setattr(GitHubDestinationDialog, "exec", enter_catalog)
+    settings.add_destination_button.click()
+    settings.save()
+    saved = repo.projection_manager.config.load().destination("work")
+    assert saved.catalog_path == "README.md"
+    assert saved.catalog_marker == "notes"
+    assert saved.catalog_preserve_categories is preserve_categories
+    assert not saved.catalog_create
+    assert saved.base_branch == "release/notes"
+    reopened = SettingsDialog(repo.projection_manager.config, github_client=FakeGitHub())
+    qtbot.addWidget(reopened)
+    assert reopened.destinations.item(0, 4).text() == "README.md"
+    reopened.save()
+    assert repo.projection_manager.config.load().destination("work") == saved
+
+    window = MainWindow(repo)
+    qtbot.addWidget(window)
+    window.promotions.runner = remote
+
+    def unexpected_error(title, message):
+        pytest.fail(f"{title}: {message}")
+
+    monkeypatch.setattr(window, "_error", unexpected_error)
+    window.refresh_destinations()
+    assert window.promotion_panel.check_note(note.path)
+    selector = window.promotion_panel.note_selector
+    for row in range(selector.count()):
+        item = selector.item(row)
+        if item.data(QtCore.Qt.UserRole) == research.path.as_posix():
+            item.setCheckState(QtCore.Qt.Checked)
+    assert set(window.promotion_panel.selected_paths()) == {note.path, research.path}
+    window.prepare_promotion()
+    preview = window.promotion_preview.toPlainText()
+    assert "+++ b/README.md" in preview
+    idea_path = "docs/ideas/qt-note.md" if preserve_categories else "docs/qt-note.md"
+    research_path = "docs/research/qt-research.md" if preserve_categories else "docs/qt-research.md"
+    assert f"+++ b/{idea_path}" in preview
+    assert f"+++ b/{research_path}" in preview
+    if preserve_categories:
+        assert "+### Ideas" in preview
+        assert "+### Research" in preview
+    assert "Catalog: README.md" in window.promotion_panel.preview_state.text()
+
+    messages = []
+
+    def cancel(_parent, _title, message, *_args):
+        messages.append(message)
+        return QtWidgets.QMessageBox.Cancel
+
+    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", cancel)
+    window.submit_promotion()
+    assert "README.md (generated catalog)" in messages[0]
+    remote.assert_no_publication()
+
+    monkeypatch.setattr(
+        QtWidgets.QMessageBox, "warning", lambda *_args: QtWidgets.QMessageBox.Yes
+    )
+    window.submit_promotion()
+    submitted = window.promotions.read(window._promotion_id)
+    assert submitted.state == "submitted"
+    readme = remote.git("show", f"{submitted.branch}:README.md")
+    assert f"[Qt note]({idea_path})" in readme
+    assert f"[Qt research]({research_path})" in readme
+    if preserve_categories:
+        assert "### Ideas" in readme
+        assert "### Research" in readme
+    assert not window.submit_promotion_button.isEnabled()

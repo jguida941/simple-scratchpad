@@ -4,22 +4,65 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from PySide6 import QtCore, QtGui, QtWidgets
+from PySide6 import QtCore, QtGui, QtSvg, QtWidgets
 
-from .desktop_design import TOOLBAR_CONTROL_HEIGHT, TOOLBAR_HEIGHT
+from .desktop_design import DesktopTheme, TOOLBAR_CONTROL_HEIGHT, TOOLBAR_HEIGHT
+
+
+# Match the browser's command vocabulary with small, theme-aware line icons.
+# Keep all command behavior on QAction; the artwork is presentation only.
+_TOOLBAR_ICONS = {
+    "toggleLibrary": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
+    "new": '<path d="M12 5v14M5 12h14"/>',
+    "save": '<path d="M5 3h12l2 2v16H5zM8 3v6h8V3M8 21v-7h8v7"/>',
+    "revert": '<path d="m9 7-5 5 5 5M4 12h9a6 6 0 0 1 6 6"/>',
+    "move": '<path d="M12 3v18m0-18-3 3m3-3 3 3M3 12h18m-18 0 3-3m-3 3 3 3m15-3-3-3m3 3-3 3m-6 6-3-3m3 3 3-3"/>',
+    "attach": '<path d="M8 13l6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l9-9m-4 10-1 1a1.5 1.5 0 0 0 2 2l6-6"/>',
+    "trash": '<path d="M4 7h16M9 7V4h6v3m3 0-1 14H7L6 7m4 4v6m4-6v6"/>',
+    "githubView": '<circle cx="6" cy="5" r="2"/><circle cx="18" cy="7" r="2"/><circle cx="6" cy="19" r="2"/><path d="M6 7v10m2-7h5a5 5 0 0 0 5-5"/>',
+    "refresh": '<path d="M20 6v5h-5M4 18v-5h5m10.5-2A8 8 0 0 0 6 6.5L4 9m.5 4A8 8 0 0 0 18 17.5L20 15"/>',
+    "openFile": '<path d="M13 3H5v18h14v-7M13 3v6h6m-5 3 7-7m-5 0h5v5"/>',
+    "openFolder": '<path d="M3 7h7l2 2h9v10H3zM3 7V5h7l2 2h7v2"/>',
+    "settings": '<circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/>',
+    "reindex": '<path d="M4 5h16M4 10h10M4 15h10M4 20h16m2-7-3-3m3 3-3 3"/>',
+    "doctor": '<path d="M12 21c5-2 8-6 8-11V5l-8-3-8 3v5c0 5 3 9 8 11zm-4-9 3 3 5-6"/>',
+    "help": '<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 2.8c-1 .6-1 1.2-1 2.2m0 3h.01"/>',
+}
+
+
+def _line_icon(geometry: str, color: str, disabled: str) -> QtGui.QIcon:
+    icon = QtGui.QIcon()
+    for mode, stroke in (
+        (QtGui.QIcon.Mode.Normal, color),
+        (QtGui.QIcon.Mode.Disabled, disabled),
+    ):
+        source = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '
+            f'fill="none" stroke="{stroke}" stroke-width="1.7" '
+            'stroke-linecap="round" stroke-linejoin="round">'
+            f'{geometry}</svg>'
+        )
+        renderer = QtSvg.QSvgRenderer(QtCore.QByteArray(source.encode("utf-8")))
+        if not renderer.isValid():
+            raise ValueError("Invalid toolbar icon")
+        pixmap = QtGui.QPixmap(72, 72)
+        pixmap.fill(QtCore.Qt.transparent)
+        painter = QtGui.QPainter(pixmap)
+        renderer.render(painter)
+        painter.end()
+        icon.addPixmap(pixmap, mode)
+    return icon
 
 
 class _CompactToolbarButton(QtWidgets.QToolButton):
-    """Size a text-only toolbar button from its actual label metrics."""
+    """Keep icon hit areas generous without overflowing compact windows."""
 
-    _HORIZONTAL_CHROME = 8
     _MINIMUM_WIDTH = 36
 
     def sizeHint(self) -> QtCore.QSize:  # noqa: N802 - Qt virtual name
         native = super().sizeHint()
-        label_width = self.fontMetrics().horizontalAdvance(self.text())
         return QtCore.QSize(
-            max(self._MINIMUM_WIDTH, label_width + self._HORIZONTAL_CHROME),
+            max(self._MINIMUM_WIDTH, self.iconSize().width() + 12),
             native.height(),
         )
 
@@ -351,7 +394,7 @@ class DesktopCommands:
         help_menu.addSeparator()
         help_menu.addAction(action("about"))
 
-    def build_toolbar(self) -> QtWidgets.QToolBar:
+    def build_toolbar(self, theme: DesktopTheme) -> QtWidgets.QToolBar:
         toolbar = self.window.addToolBar("Quick actions")
         self.toolbar = toolbar
         toolbar.setObjectName("primaryToolbar")
@@ -364,7 +407,8 @@ class DesktopCommands:
                 round(TOOLBAR_CONTROL_HEIGHT * self.interface_scale) + 12,
             )
         )
-        toolbar.setToolButtonStyle(QtCore.Qt.ToolButtonTextOnly)
+        toolbar.setToolButtonStyle(QtCore.Qt.ToolButtonIconOnly)
+        self._refresh_toolbar_icons(theme)
 
         def add_compact_action(identity: str, label: str) -> QtWidgets.QToolButton:
             """Project one shared QAction with a toolbar-sized label."""
@@ -377,7 +421,8 @@ class DesktopCommands:
             button.setAccessibleName(action.text().replace("&", ""))
             button.setAccessibleDescription(action.toolTip())
             button.setToolTip(action.toolTip())
-            button.setToolButtonStyle(QtCore.Qt.ToolButtonTextOnly)
+            button.setToolButtonStyle(QtCore.Qt.ToolButtonIconOnly)
+            button.setIconSize(self._toolbar_icon_size())
             button.setAutoRaise(True)
             action.changed.connect(lambda label=label, button=button: button.setText(label))
             toolbar.addWidget(button)
@@ -389,7 +434,8 @@ class DesktopCommands:
         search = QtWidgets.QLineEdit(toolbar)
         search.setObjectName("toolbarSearchField")
         search.setAccessibleName("Search notes")
-        search.setAccessibleDescription("Search note titles, paths, content, and tags")
+        search.setAccessibleDescription("Search file titles, paths, content, and tags")
+        search.setToolTip("Search titles, paths, content, and tags in the selected view.")
         search.setPlaceholderText("Search notes")
         search.setClearButtonEnabled(True)
         search.setMinimumWidth(80)
@@ -397,6 +443,7 @@ class DesktopCommands:
         search.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
         toolbar.addWidget(search)
         self.window.search = search
+        toolbar.addSeparator()
 
         for identity, label in (
             ("save", "Save"),
@@ -413,14 +460,35 @@ class DesktopCommands:
             ("doctor", "Doctor"),
             ("help", "Help"),
         ):
+            if identity in {"githubView", "openFile", "settings"}:
+                toolbar.addSeparator()
             add_compact_action(identity, label)
         return toolbar
 
-    def apply_interface_scale(self, interface_scale: float) -> None:
-        """Keep fixed toolbar geometry aligned with the current chrome scale."""
+    def _toolbar_icon_size(self) -> QtCore.QSize:
+        size = max(16, round(18 * self.interface_scale))
+        return QtCore.QSize(size, size)
+
+    def _refresh_toolbar_icons(self, theme: DesktopTheme) -> None:
+        # Window palettes can still reflect the native appearance before the
+        # first polish/show event. Icons must use the same resolved theme as
+        # the stylesheet, not a timing-dependent widget palette.
+        for identity, geometry in _TOOLBAR_ICONS.items():
+            self.actions[identity].setIcon(
+                _line_icon(geometry, theme.text, theme.text_muted)
+            )
+
+    def apply_interface_scale(
+        self, interface_scale: float, *, theme: DesktopTheme
+    ) -> None:
+        """Apply the resolved appearance to toolbar artwork and geometry."""
 
         self.interface_scale = interface_scale
         if hasattr(self, "toolbar"):
+            self._refresh_toolbar_icons(theme)
+            for button in self.toolbar.findChildren(_CompactToolbarButton):
+                button.setIconSize(self._toolbar_icon_size())
+                button.updateGeometry()
             self.toolbar.setFixedHeight(
                 max(
                     TOOLBAR_HEIGHT,

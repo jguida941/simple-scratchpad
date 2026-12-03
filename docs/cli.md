@@ -120,6 +120,10 @@ Restore one named backup through the same validation and backup path.
 scratchpad config destination add
 
 Add a named `OWNER/REPOSITORY`, optional `--directory`, and optional `--base-branch`.
+For destination catalogs, use `--catalog-path`, `--catalog-marker`, `--catalog-format`,
+and optional `--catalog-create`. With a catalog configured, `--preserve-categories`
+retains source folder paths and groups the index by category. See
+[GitHub publishing](github-promotions.md) for examples.
 
 scratchpad config destination browse
 

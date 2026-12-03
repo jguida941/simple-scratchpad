@@ -162,10 +162,38 @@ def test_ci_runs_native_cli_and_canary_gates_on_all_supported_host_families():
         assert "if: runner.os == 'Windows'" in job
         assert "QT_QPA_FONTDIR=C:/Windows/Fonts" in job
     assert "permissions:\n  contents: read" in workflow
-    assert "needs: [core-cli, gui, web-source, package, repository-boot-canary]" in workflow
+    assert "needs: [candidate, core-cli, gui, web-source, package, repository-boot-canary]" in workflow
 
 
 def test_gui_dependent_test_modules_are_partitioned_with_their_dependencies():
     for relative in ("tests/test_canary.py", "tests/test_desktop_layout.py"):
         source = (ROOT / relative).read_text(encoding="utf-8")
         assert "pytestmark = pytest.mark.gui" in source
+
+
+def test_hosted_ci_is_explicit_and_preserves_release_admission():
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    triggers = workflow.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
+    assert triggers.strip() == "workflow_dispatch:"
+    assert "group: scratchpad-release-qualification" in workflow
+    assert "cancel-in-progress: false" in workflow
+    candidate = workflow.split("  candidate:\n", 1)[1].split("  core-cli:\n", 1)[0]
+    for contract in (
+        'test "$GITHUB_EVENT_NAME" = workflow_dispatch',
+        'test "$GITHUB_REF" = refs/heads/development',
+        'test "$revision" = "$GITHUB_SHA"',
+        'git merge-base --is-ancestor "$base" "$revision"',
+    ):
+        assert contract in candidate
+    for job in ("core-cli", "gui", "web-source", "package", "repository-boot-canary"):
+        assert f"  {job}:\n    needs: candidate\n" in workflow
+    gate = workflow.split("  release-gate:\n", 1)[1]
+    for required in ("CANDIDATE", "CORE_CLI", "GUI", "WEB_SOURCE", "PACKAGE", "CANARY"):
+        assert 'test "$' + required + '" = success' in gate
+    for contract in (
+        'test "$(git rev-parse HEAD)" = "$REVISION"',
+        """test "$(git rev-parse 'HEAD^{tree}')" = "$TREE" """.rstrip(),
+        'test "$(git ls-remote --heads origin refs/heads/development | cut -f1)" = "$REVISION"',
+        'test "$(git ls-remote --heads origin refs/heads/main | cut -f1)" = "$BASE"',
+    ):
+        assert contract in gate

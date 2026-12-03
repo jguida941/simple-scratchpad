@@ -224,3 +224,20 @@ def test_cli_can_add_destination_from_authenticated_github_choices(
     assert destination.directory == "docs/notes"
     assert destination.base_branch == "main"
     assert "Connected to GitHub as octocat" in capsys.readouterr().out
+
+
+def test_cli_persists_category_preservation_policy(tmp_path: Path):
+    result = run_cli(
+        tmp_path, "config", "destination", "add", "work", "owner/project",
+        "--directory", "docs/notes", "--catalog-path", "README.md",
+        "--preserve-categories",
+    )
+    assert result.returncode == 0, result.stderr
+    config = ScratchpadRepository(tmp_path).projection_manager.config
+    assert config.load().destination("work").catalog_preserve_categories is True
+    refused = run_cli(
+        tmp_path, "config", "destination", "add", "invalid", "owner/project",
+        "--preserve-categories",
+    )
+    assert refused.returncode != 0
+    assert "requires a catalog_path" in refused.stderr

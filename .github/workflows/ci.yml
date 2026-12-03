@@ -1,15 +1,53 @@
 name: CI
 
+# Full qualification is an explicit release operation, never a development push.
 on:
-  push:
-  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: scratchpad-release-qualification
+  cancel-in-progress: false
+
 jobs:
+  candidate:
+    name: Admit release candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      revision: ${{ steps.identity.outputs.revision }}
+      tree: ${{ steps.identity.outputs.tree }}
+      base: ${{ steps.identity.outputs.base }}
+    steps:
+      - name: Require an explicit development qualification
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$GITHUB_REF" = refs/heads/development
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Bind the candidate and current release base
+        id: identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          revision=$(git rev-parse HEAD)
+          tree=$(git rev-parse 'HEAD^{tree}')
+          base=$(git rev-parse refs/remotes/origin/main)
+          test "$revision" = "$GITHUB_SHA"
+          test "$(git ls-remote --heads origin refs/heads/development | cut -f1)" = "$revision"
+          test "$(git ls-remote --heads origin refs/heads/main | cut -f1)" = "$base"
+          git merge-base --is-ancestor "$base" "$revision"
+          printf 'revision=%s\ntree=%s\nbase=%s\n' "$revision" "$tree" "$base" >> "$GITHUB_OUTPUT"
+          printf 'Candidate: `%s`\n\nTree: `%s`\n\nRelease base: `%s`\n' "$revision" "$tree" "$base" >> "$GITHUB_STEP_SUMMARY"
+
   core-cli:
+    needs: candidate
     name: Core and CLI (${{ matrix.os }}, Python ${{ matrix.python }})
     strategy:
       fail-fast: false
@@ -28,6 +66,7 @@ jobs:
       - run: python -m pytest -m "not gui and not packaging"
 
   gui:
+    needs: candidate
     name: GUI (${{ matrix.os }}, Python 3.14)
     strategy:
       fail-fast: false
@@ -55,6 +94,7 @@ jobs:
       - run: python scripts/generate_screenshots.py
 
   web-source:
+    needs: candidate
     name: Web source formatting and lint
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -66,8 +106,22 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check:web
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+      - name: Install browser verification dependencies
+        run: python -m pip install ".[web]" playwright
+      - name: Exercise the workbench with the runner's existing browser
+        run: python scripts/verify_browser_layout.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: browser-workbench-smoke
+          path: build/browser-smoke/
+          if-no-files-found: error
 
   package:
+    needs: candidate
     name: Build and inspect distributions
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -89,6 +143,7 @@ jobs:
       - run: /tmp/scratchpad-gui/bin/python -m pip check
 
   repository-boot-canary:
+    needs: candidate
     name: Repository boot canary (${{ matrix.os }})
     strategy:
       fail-fast: false
@@ -120,24 +175,53 @@ jobs:
           name: canary-${{ matrix.os }}-${{ github.sha }}
           path: canary-artifacts/
           if-no-files-found: error
+      - name: Preview removal of the tested environment
+        run: python run.py uninstall
+      - run: python -c "from pathlib import Path; assert Path('.venv').is_dir()"
+      - name: Uninstall the disposable runner environment
+        run: python run.py uninstall --yes
+      - run: python run.py status
+      - run: python -c "from pathlib import Path; assert not Path('.venv').exists(); assert not list(Path('.').glob('.venv.quarantine-*'))"
 
   release-gate:
     name: Release gate
     if: always()
-    needs: [core-cli, gui, web-source, package, repository-boot-canary]
+    needs: [candidate, core-cli, gui, web-source, package, repository-boot-canary]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Require every matrix and artifact job
         env:
+          CANDIDATE: ${{ needs.candidate.result }}
           CORE_CLI: ${{ needs.core-cli.result }}
           GUI: ${{ needs.gui.result }}
           WEB_SOURCE: ${{ needs.web-source.result }}
           PACKAGE: ${{ needs.package.result }}
           CANARY: ${{ needs.repository-boot-canary.result }}
         run: |
+          set -euo pipefail
+          test "$CANDIDATE" = success
           test "$CORE_CLI" = success
           test "$GUI" = success
           test "$WEB_SOURCE" = success
           test "$PACKAGE" = success
           test "$CANARY" = success
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Verify the exact qualified revision is still promotable
+        env:
+          REVISION: ${{ needs.candidate.outputs.revision }}
+          TREE: ${{ needs.candidate.outputs.tree }}
+          BASE: ${{ needs.candidate.outputs.base }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/development
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$TREE"
+          test "$(git ls-remote --heads origin refs/heads/development | cut -f1)" = "$REVISION"
+          test "$(git ls-remote --heads origin refs/heads/main | cut -f1)" = "$BASE"
+          git merge-base --is-ancestor "$BASE" "$REVISION"
+          printf '## Qualified release candidate\n\nCommit: `%s`\n\nTree: `%s`\n\nMain base: `%s`\n\nAll gates passed. Promote only this unchanged revision through a reviewed PR.\n' "$REVISION" "$TREE" "$BASE" >> "$GITHUB_STEP_SUMMARY"

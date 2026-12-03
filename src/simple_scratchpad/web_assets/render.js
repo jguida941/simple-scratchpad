@@ -51,6 +51,7 @@ export class WorkbenchRenderer {
 
     workspace(workspace, activeMode) {
         this.nodes.workspaceName.textContent = workspace.root_name;
+        this.nodes.workspaceName.title = workspace.root_name;
         this.nodes.modes.replaceChildren();
 
         for (const mode of workspace.modes) {
@@ -59,6 +60,7 @@ export class WorkbenchRenderer {
             button.className = 'mode-button';
             button.type = 'button';
             button.dataset.mode = mode.id;
+            button.title = mode.description || mode.label;
             button.setAttribute('aria-current', mode.id === activeMode ? 'page' : 'false');
             button.append(label);
             this.nodes.modes.append(button);
@@ -118,7 +120,8 @@ export class WorkbenchRenderer {
     collection(state) {
         this.nodes.artifactList.replaceChildren();
         this.nodes.collectionMessage.textContent = state.collectionMessage;
-        const noun = state.artifacts.length === 1 ? 'note' : 'notes';
+        const singular = state.activeMode === 'all' ? 'file' : 'note';
+        const noun = state.artifacts.length === 1 ? singular : `${singular}s`;
         this.nodes.resultSummary.textContent = `${state.artifacts.length} ${noun}`;
 
         for (const artifact of state.artifacts) {
@@ -128,6 +131,7 @@ export class WorkbenchRenderer {
             button.className = 'artifact-item';
             button.type = 'button';
             button.dataset.path = artifact.path;
+            button.title = `${artifact.title}\n${artifact.path}`;
             button.setAttribute('role', 'option');
             button.setAttribute(
                 'aria-selected',
@@ -160,6 +164,7 @@ export class WorkbenchRenderer {
             this.nodes.kindBadge.textContent = 'No selection';
             this.nodes.title.value = '';
             this.nodes.content.value = '';
+            delete this.nodes.content.dataset.kind;
             this.nodes.status.value = 'inbox';
             this.nodes.tags.value = '';
             this.nodes.saveState.textContent = 'Nothing selected';
@@ -172,6 +177,7 @@ export class WorkbenchRenderer {
         this.nodes.kindBadge.textContent = artifact.kind;
         this.nodes.title.value = artifact.title;
         this.nodes.content.value = artifact.content;
+        this.nodes.content.dataset.kind = artifact.kind;
         this.nodes.status.value = artifact.status;
         this.nodes.tags.value = artifact.tags.join(', ');
         this.nodes.previewTab.disabled = artifact.format !== 'markdown';
@@ -378,7 +384,8 @@ export class WorkbenchRenderer {
 
         const directory = destination.directory || 'repository root';
         const branch = destination.base_branch || 'repository default';
-        details.textContent = `${destination.repository} · Folder: ${directory} · Base: ${branch}`;
+        const catalog = destination.catalog_path ? ` · Catalog: ${destination.catalog_path}` : '';
+        details.textContent = `${destination.repository} · Folder: ${directory} · Base: ${branch}${catalog}`;
     }
 
     destinationLabel(destination) {
@@ -419,6 +426,38 @@ export class WorkbenchRenderer {
             this.settingInput('OWNER/REPOSITORY', 'repository', destination.repository || ''),
             this.settingInput('Directory', 'directory', destination.directory || ''),
             this.settingInput('Base branch', 'base_branch', destination.base_branch || ''),
+            this.settingInput(
+                'Catalog file (optional)',
+                'catalog_path',
+                destination.catalog_path || '',
+                'Leave empty to publish without updating a destination index.',
+            ),
+            this.settingInput(
+                'Marker ID',
+                'catalog_marker',
+                destination.catalog_marker || 'scratchpad',
+                'Identifies the managed index section; legacy-readme selects the original README markers.',
+            ),
+            this.settingSelect(
+                'Include files',
+                'catalog_format',
+                ['both', 'markdown', 'text'],
+                destination.catalog_format || 'both',
+            ),
+            this.settingSelect(
+                'Allow creating block',
+                'catalog_create',
+                ['no', 'yes'],
+                destination.catalog_create ? 'yes' : 'no',
+                'Allow a new index block only when the selected markers are absent.',
+            ),
+            this.settingSelect(
+                'Preserve categories',
+                'catalog_preserve_categories',
+                ['no', 'yes'],
+                destination.catalog_preserve_categories ? 'yes' : 'no',
+                'Keep the local category folders and group index links by category.',
+            ),
             this.removeRowButton('destination'),
         );
         element('settingsDestinations').append(row);
@@ -440,7 +479,7 @@ export class WorkbenchRenderer {
         element('settingsProjections').append(row);
     }
 
-    settingInput(labelText, field, value) {
+    settingInput(labelText, field, value, help = '') {
         const group = document.createElement('label');
         const label = createTextElement('span', labelText);
         const input = document.createElement('input');
@@ -448,11 +487,15 @@ export class WorkbenchRenderer {
         input.type = 'text';
         input.dataset.settingField = field;
         input.value = value;
+        if (help) {
+            input.title = help;
+            group.title = help;
+        }
         group.append(label, input);
         return group;
     }
 
-    settingSelect(labelText, field, values, selected) {
+    settingSelect(labelText, field, values, selected, help = '') {
         const group = document.createElement('label');
         const label = createTextElement('span', labelText);
         const select = document.createElement('select');
@@ -465,6 +508,10 @@ export class WorkbenchRenderer {
             (value) => value,
         );
         select.value = selected;
+        if (help) {
+            select.title = help;
+            group.title = help;
+        }
         group.append(label, select);
         return group;
     }

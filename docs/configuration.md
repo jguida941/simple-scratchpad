@@ -69,7 +69,7 @@ base_branch = "main"
 
 The desktop Settings dialog edits common settings as controls: default mode, enabled modes,
 categories, theme, editor text size (`font_scale`), interface scale, GitHub destinations, and
-catalog projections. Guided settings separates these tasks into pages; Advanced TOML exposes
+catalog projections. Guided settings separates Appearance, Workspace, Shortcuts, GitHub, and Catalogs; Advanced TOML exposes
 the complete TOML for templates, shortcuts, and saved views.
 
 ![Guided desktop Settings with separate Appearance, Shortcuts, GitHub, and Catalogs task pages](images/gui-settings.png)
@@ -114,6 +114,17 @@ and base branch. Its name is only a unique local label; changing the name does n
 repository or folder. The desktop chooser requires an explicit folder selection, including an
 explicit **Repository root** choice, and can edit existing destinations with the same API-backed
 controls. Authentication remains owned by the GitHub CLI; secrets never enter this file.
+
+### Optional destination catalogs
+
+In a GitHub destination table, set `catalog_path` to a repository-relative Markdown file,
+`catalog_marker` to the owned marker ID (default `scratchpad`), `catalog_format` to `both`,
+`markdown`, or `text`, and `catalog_create = true` only to allow creating a new owned block.
+Omit `catalog_path` to disable remote index updates. The destination's configured note directory
+is the scan scope. Set `catalog_preserve_categories = true` to preserve source folder paths
+within that root and group the destination catalog by category. This option requires a
+catalog file and defaults to false for existing settings.
+See [Destination README and catalog indexes](github-promotions.md) for examples.
 
 ## Catalog projections
 

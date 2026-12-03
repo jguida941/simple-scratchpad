@@ -21,6 +21,7 @@ from simple_scratchpad.desktop_design import (
     PAPER,
     apply_desktop_theme,
     generate_stylesheet,
+    palette_for_theme,
 )
 from simple_scratchpad.gui import MainWindow
 from simple_scratchpad.models import GitHubDestination, PromotionFile, PromotionPlan
@@ -150,9 +151,12 @@ def test_scratchpad_rejects_the_dock_heavy_editor_screenshot_layout(qtbot, tmp_p
         "toggleLibraryAction",
     } <= toolbar_action_names
     assert "findAction" not in toolbar_action_names
-    assert toolbar.toolButtonStyle() == QtCore.Qt.ToolButtonTextOnly
+    assert toolbar.toolButtonStyle() == QtCore.Qt.ToolButtonIconOnly
     assert all(
-        button.defaultAction().icon().isNull() for button in toolbar_buttons
+        not button.defaultAction().icon().isNull()
+        and bool(button.toolTip())
+        and bool(button.accessibleName())
+        for button in toolbar_buttons
     )
     assert toolbar.findChild(QtWidgets.QToolButton, "moreActionsButton") is None
     assert all(button.menu() is None for button in toolbar_buttons)
@@ -200,11 +204,11 @@ def test_toolbar_remains_complete_with_wider_platform_font_metrics(
         diagnostics = _toolbar_diagnostics(toolbar, buttons)
         assert extension is None or not extension.isVisible(), diagnostics
         assert len(buttons) == 15
-        assert max(
-            button.sizeHint().width()
-            - button.fontMetrics().horizontalAdvance(button.text())
+        assert all(
+            button.iconSize().width() + 8 <= button.sizeHint().width() <= 48
             for button in buttons
-        ) <= 10, diagnostics
+        ), diagnostics
+        assert all(not button.icon().isNull() and button.toolTip() for button in buttons)
         assert all(
             button.isVisible()
             and button.geometry().right() <= toolbar.contentsRect().right()
@@ -341,16 +345,17 @@ def test_settings_use_one_flat_row_of_task_pages_not_nested_tabs(
     assert [
         dialog.tabs.tabText(index)
         for index in range(dialog.tabs.count())
-    ] == ["Appearance", "Shortcuts", "GitHub", "Catalogs", "Advanced TOML"]
+    ] == ["Appearance", "Workspace", "Shortcuts", "GitHub", "Catalogs", "Advanced TOML"]
     assert dialog.tabs.widget(0).isAncestorOf(dialog.theme)
-    assert dialog.tabs.widget(1).isAncestorOf(dialog.shortcuts)
-    assert dialog.tabs.widget(2).isAncestorOf(dialog.destinations)
-    assert dialog.tabs.widget(3).isAncestorOf(dialog.projections)
-    assert dialog.tabs.widget(4).isAncestorOf(dialog.raw_editor)
+    assert dialog.tabs.widget(1).isAncestorOf(dialog.categories)
+    assert dialog.tabs.widget(2).isAncestorOf(dialog.shortcuts)
+    assert dialog.tabs.widget(3).isAncestorOf(dialog.destinations)
+    assert dialog.tabs.widget(4).isAncestorOf(dialog.projections)
+    assert dialog.tabs.widget(5).isAncestorOf(dialog.raw_editor)
     assert not hasattr(dialog, "guided_sections")
 
     dialog.focus_github_destinations()
-    assert dialog.tabs.currentIndex() == 2
+    assert dialog.tabs.currentIndex() == 3
 
 
 @pytest.mark.gui
@@ -545,7 +550,7 @@ def test_toolbar_actions_work_across_views_and_state_their_note_context(
     window.search.setFocus()
     qtbot.keyClicks(window.search, "Needle")
     assert window.tabs.currentWidget() is window.editor_panel
-    assert window.mode_filter.currentItem().text() == "All notes"
+    assert window.mode_filter.currentItem().text() == "All files"
     assert window.notes_tree.topLevelItemCount() == 1
     assert not window.notes_tree.rootIsDecorated()
 
@@ -809,3 +814,163 @@ def test_github_view_explains_empty_and_multiple_destination_states(qtbot, tmp_p
     assert "owner/course" in window.promotion_panel.preview_state.text()
     assert "Exact folder: docs/notes" in window.promotion_panel.preview_state.text()
     assert "docs/notes/first-note.md" in window.promotion_panel.preview_state.text()
+
+
+@pytest.mark.parametrize("interface_scale", [1.0, 1.5])
+@pytest.mark.parametrize("window_width", [1040, 1440])
+def test_welcome_text_is_fully_visible_at_current_font_and_width(
+    qtbot, qapp, tmp_path, interface_scale, window_width
+):
+    repository = ScratchpadRepository(tmp_path)
+    repository.initialize("Empty welcome layout")
+    repository.projection_manager.config.set("appearance.interface_scale", str(interface_scale))
+    window = MainWindow(repository)
+    qtbot.addWidget(window)
+    window.resize(window_width, 680)
+    window.show()
+    qtbot.waitExposed(window)
+
+    def assert_full_text(label):
+        assert label.isVisible()
+        assert label.width() > 0
+        # Check the rendered font's wrapped text independently of the widget size hint.
+        rect = label.contentsRect()
+        flags = QtCore.Qt.TextFlag.TextWordWrap.value | QtCore.Qt.AlignmentFlag.AlignLeft.value
+        needed = label.fontMetrics().boundingRect(
+            QtCore.QRect(0, 0, rect.width(), 10000), flags, label.text()
+        ).height()
+        assert rect.height() >= needed, (
+            label.text(), rect.getRect(), needed, label.font().pixelSize()
+        )
+
+    for no_results in (False, True, False):
+        window.editor_panel.show_welcome(no_results=no_results)
+        qtbot.waitUntil(lambda: window.editor_panel.empty_message.isVisible())
+        qapp.processEvents()
+        qtbot.waitUntil(lambda: all(
+            label.height() >= label.heightForWidth(label.width())
+            for label in (window.editor_panel.empty_title, window.editor_panel.empty_message)
+        ))
+        assert_full_text(window.editor_panel.empty_title)
+        assert_full_text(window.editor_panel.empty_message)
+
+
+@pytest.mark.parametrize("scale", [1.0, 1.5])
+def test_long_workspace_name_is_elided_without_clipping_local_status(qtbot, qapp, tmp_path, scale):
+    workspace = tmp_path / ("simple-scratchpad-" + "very-long-workspace-name-" * 3)
+    workspace.mkdir()
+    repo = ScratchpadRepository(workspace)
+    repo.initialize("Sidebar")
+    repo.projection_manager.config.set("appearance.interface_scale", str(scale))
+    window = MainWindow(repo)
+    qtbot.addWidget(window)
+    window.resize(1040, 680)
+    window.show()
+    qtbot.waitExposed(window)
+    qapp.processEvents()
+
+    label = window.library_panel.workspace_name
+    assert label.accessibleName() == workspace.name
+    assert label.toolTip() == str(workspace)
+    assert label.fontMetrics().horizontalAdvance(label.text()) <= label.contentsRect().width()
+    assert label.text() != workspace.name
+    status = window.library_panel.local_badge
+    assert status.fontMetrics().horizontalAdvance(status.text()) <= status.contentsRect().width()
+    assert status.geometry().bottom() < window.library_panel.library_splitter.geometry().top()
+
+
+def test_workspace_controls_keep_mode_order_and_valid_default(qtbot, tmp_path):
+    repo = ScratchpadRepository(tmp_path)
+    repo.initialize("Workspace preferences")
+    dialog = SettingsDialog(repo.projection_manager.config)
+    qtbot.addWidget(dialog)
+    assert dialog.default_mode.currentData() == "notes"
+    dialog.mode_checks["notes"].setChecked(False)
+    assert dialog.default_mode.findData("notes") == -1
+    dialog.default_mode.setCurrentIndex(dialog.default_mode.findData("research"))
+    dialog.save()
+    config = repo.projection_manager.config.load()
+    assert config.default_mode == "research"
+    assert config.enabled_modes == ("tasks", "code", "research", "promotions")
+
+
+def test_all_files_and_notes_are_distinct_filters(qtbot, tmp_path):
+    from simple_scratchpad.application import ScratchpadApplication
+    from simple_scratchpad.models import ArtifactDraft, ArtifactKind
+
+    repo = ScratchpadRepository(tmp_path)
+    repo.initialize("All files")
+    app = ScratchpadApplication(repo)
+    app.create(ArtifactDraft("ideas", "Ordinary note", "Body"))
+    app.create(ArtifactDraft("tasks", "A task", "Body", kind=ArtifactKind.TASK))
+    app.create(ArtifactDraft("research", "Research entry", "Body", kind=ArtifactKind.RESEARCH))
+    window = MainWindow(repo)
+    qtbot.addWidget(window)
+    window.activate_view("all")
+    assert window.mode_filter.currentItem().text() == "All files"
+    assert len(window._visible_notes) == 3
+    assert window.collection_panel.result_count.text() == "3 files"
+    window.activate_view("notes")
+    assert len(window._visible_notes) == 1
+    assert window.collection_panel.result_count.text() == "1 note"
+
+
+@pytest.mark.parametrize(
+    "preference, expected, stale",
+    [("dark", MIDNIGHT, PAPER), ("light", PAPER, MIDNIGHT)],
+)
+def test_toolbar_icons_use_resolved_theme_before_first_show_and_after_settings(
+    qtbot, qapp, tmp_path, monkeypatch, preference, expected, stale
+):
+    repository = ScratchpadRepository(tmp_path)
+    repository.initialize("Toolbar startup appearance")
+    repository.projection_manager.config.set("appearance.theme", f'"{preference}"')
+    # Reproduce a native window retaining the opposite palette during startup.
+    # The rest of the UI still receives the real resolved application theme.
+    stale_palette = palette_for_theme(stale)
+    monkeypatch.setattr(MainWindow, "palette", lambda self: stale_palette)
+    window = MainWindow(repository)
+    qtbot.addWidget(window)
+
+    def assert_icon_color(icon, mode, color):
+        image = icon.pixmap(QtCore.QSize(72, 72), mode).toImage()
+        expected_rgb = QtGui.QColor(color).rgb()
+        for y in range(image.height()):
+            for x in range(image.width()):
+                pixel = image.pixelColor(x, y)
+                if pixel.alpha() == 255:
+                    assert pixel.rgb() == expected_rgb, (pixel.name(), color, mode)
+                    return
+        pytest.fail("Toolbar icon contains no opaque stroke pixels")
+
+    def assert_toolbar(theme):
+        assert window.theme == theme
+        toolbar = window.findChild(QtWidgets.QToolBar, "primaryToolbar")
+        buttons = [
+            button for button in toolbar.findChildren(QtWidgets.QToolButton)
+            if button.defaultAction() is not None
+        ]
+        assert len(buttons) == 15
+        for button in buttons:
+            icon = button.icon()
+            assert_icon_color(icon, QtGui.QIcon.Mode.Normal, theme.text)
+            assert_icon_color(icon, QtGui.QIcon.Mode.Disabled, theme.text_muted)
+
+    # No show, event flush, or theme toggle may be needed to get correct icons.
+    assert_toolbar(expected)
+    window.show()
+    qtbot.waitExposed(window)
+    assert_toolbar(expected)
+
+    def switch_to(dialog, choice):
+        dialog.theme.setCurrentText(choice)
+        return QtWidgets.QDialog.Accepted
+
+    opposite = "light" if preference == "dark" else "dark"
+    monkeypatch.setattr(SettingsDialog, "exec", lambda dialog: switch_to(dialog, opposite))
+    window.settings()
+    assert_toolbar(stale)
+
+    monkeypatch.setattr(SettingsDialog, "exec", lambda dialog: switch_to(dialog, preference))
+    window.settings()
+    assert_toolbar(expected)

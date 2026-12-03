@@ -11,7 +11,7 @@ From a checkout:
 python run.py
 ```
 
-`run.py` creates `.venv/`, installs the desktop and web extras into that environment, and launches
+`run.py` creates `.venv/`, installs only the desktop dependencies needed by this launch, and opens
 the desktop interface. It never installs globally and never evaluates a shell command string.
 
 Choose a different front door with the first argument:
@@ -34,19 +34,59 @@ Install all interactive interfaces:
 python run.py install
 ```
 
-Install only the dependency-free CLI:
+Install a single interface into a fresh environment:
 
 ```console
 python run.py install --cli-only
+python run.py install --gui-only
+python run.py install --web-only
 ```
 
-Use `--refresh` with any `run.py` command to force dependency reconciliation. Otherwise, setup is
-skipped when the Python executable, Python version, platform, selected extras, and `pyproject.toml`
-hash match the environment fingerprint.
+These commands install dependencies without launching the application.
 
-If `.venv` exists but is unusable, the bootstrap renames it to a timestamped
-`.venv.quarantine-*` directory before creating a replacement. It does not silently delete evidence
-that may help diagnose the failure.
+All front doors reuse the same checkout-local environment. GUI launch requests Qt, web launch
+requests the web dependencies, and CLI launch requests no runtime extras. Previously installed
+optional dependencies are retained, so changing interfaces does not repeatedly reinstall them.
+Use `--refresh` to reconcile dependencies when needed. Successful installs check package
+dependencies and record the requested extras, checkout, Python identity, and project metadata.
+The bootstrap verifies the interpreter belongs to its local environment and does not inherit
+system site-packages. It disables pip's persistent download cache and ignores external pip
+configuration, including install-target overrides.
+
+If an environment is unusable or was moved from another checkout, the bootstrap retains it as
+a timestamped `.venv.quarantine-*` directory rather than deleting it automatically.
+
+## Inspect and reclaim dependency storage
+
+Close desktop and browser-server instances, then run these commands from the checkout
+using a Python interpreter outside its virtual environment:
+
+```console
+python run.py status
+python run.py uninstall
+python run.py uninstall --quarantines-only --yes
+python run.py uninstall --yes
+```
+
+`status` lists recognized environment directories and their logical file sizes. `uninstall`
+previews the selection without installing or deleting anything. With `--yes`, it permanently
+deletes the current `.venv` and recognized quarantined environments directly, without moving
+them to the operating system's Trash. Use `--quarantines-only` to keep the current environment.
+The previous `clean` command remains an alias.
+
+Linked or unidentified environment paths are refused. If your shell has activated the
+environment, deactivate it before uninstalling. The command does not remove notes, workspace
+configuration, or files outside these environment directories. Do not keep personal files
+inside a virtual environment.
+
+After cleaning, start only the interface you need, or use `install --cli-only` to recreate a
+minimal CLI environment. That install command does not uninstall extras from an existing
+environment.
+
+Other checkouts, files already in the operating system's Trash, and previously downloaded
+packages in shared pip caches are not deleted. For an environment previously moved to macOS
+Trash, open Trash and use Command-Shift-Period to show hidden files. Remove only the identified
+Scratchpad environment. To inspect the shared cache separately, use `python -m pip cache info`.
 
 ## Install with pip in your own environment
 

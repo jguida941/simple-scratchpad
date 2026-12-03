@@ -138,6 +138,11 @@ def test_workspace_is_the_single_structured_mode_authority(tmp_path: Path) -> No
     workspace = client.get("/api/v1/workspace").json()
     assert workspace["default_mode"] == "notes"
     by_id = {item["id"]: item for item in workspace["modes"]}
+    assert workspace["modes"][0]["id"] == "all"
+    assert by_id["all"]["label"] == "All files"
+    assert by_id["all"]["artifact_kind"] is None
+    assert by_id["notes"]["artifact_kind"] == "note"
+    assert "together" in by_id["all"]["description"]
     assert by_id["tasks"]["artifact_kind"] == "task"
     assert by_id["tasks"]["field_schema"] == ["priority", "due"]
     assert by_id["promotions"]["view"] == "promotions"
@@ -354,6 +359,9 @@ def test_guided_web_settings_share_validation_backups_and_projection_authority(t
                 "repository": "owner/repo",
                 "directory": "docs/notes",
                 "base_branch": "main",
+                "catalog_path": "README.md",
+                "catalog_marker": "legacy-readme",
+                "catalog_preserve_categories": True,
             }
         ],
         "projections": [
@@ -376,6 +384,8 @@ def test_guided_web_settings_share_validation_backups_and_projection_authority(t
         "font_scale": 1.15,
     }
     assert response.json()["destinations"][0]["repository"] == "owner/repo"
+    assert response.json()["destinations"][0]["catalog_preserve_categories"] is True
+    assert client.get("/api/v1/settings").json()["destinations"][0]["catalog_preserve_categories"] is True
     assert owner_comment in client.get("/api/v1/config").text
     assert (tmp_path / "docs" / "research-index.md").is_file()
     assert tuple((tmp_path / ".scratchpad" / "config-backups").glob("*.toml"))

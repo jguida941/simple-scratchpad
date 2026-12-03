@@ -18,7 +18,8 @@ from .desktop_design import (
     LIBRARY_WIDTH,
     NAVIGATION_ROW_HEIGHT,
 )
-from .mode_catalog import ModeDefinition, mode_definitions
+from .mode_catalog import ModeDefinition, navigation_definitions
+from .qt_widgets import ElidedLabel, WrappingLabel
 from .models import (
     ArtifactKind,
     ArtifactRecord,
@@ -49,7 +50,7 @@ class ModeNavigation(QtWidgets.QListWidget):
         item = QtWidgets.QListWidgetItem(definition.label)
         item.setData(QtCore.Qt.UserRole, definition)
         item.setSizeHint(QtCore.QSize(0, NAVIGATION_ROW_HEIGHT))
-        item.setToolTip(f"Open {definition.label}")
+        item.setToolTip(definition.description or f"Open {definition.label}")
         self.addItem(item)
 
     def currentData(self) -> str | None:  # noqa: N802 - QComboBox compatibility
@@ -88,11 +89,10 @@ class LibraryPanel(QtWidgets.QWidget):
         orientation.setSpacing(4)
         eyebrow = QtWidgets.QLabel("WORKSPACE")
         eyebrow.setProperty("role", "eyebrow")
-        self.workspace_name = QtWidgets.QLabel(root_name)
+        self.workspace_name = ElidedLabel(root_name)
         self.workspace_name.setObjectName("workspaceName")
         self.workspace_name.setProperty("role", "regionTitle")
         self.workspace_name.setToolTip(root_path)
-        self.workspace_name.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
         self.local_badge = QtWidgets.QLabel("Local files")
         self.local_badge.setObjectName("localBadge")
         self.local_badge.setToolTip("Notes are stored in this workspace on your computer")
@@ -110,13 +110,8 @@ class LibraryPanel(QtWidgets.QWidget):
         library_label.setProperty("role", "eyebrow")
         views_layout.addWidget(library_label)
         self.mode_navigation = ModeNavigation()
-        all_definition = ModeDefinition("all", "All notes", None)
-        self.mode_navigation.add_definition(all_definition)
-        configured = mode_definitions(enabled_modes)
-        for definition in configured:
+        for definition in navigation_definitions(enabled_modes, include_help=True):
             self.mode_navigation.add_definition(definition)
-        help_definition = ModeDefinition("help", "Getting Started", None, view="help")
-        self.mode_navigation.add_definition(help_definition)
         navigation_height = min(
             self.mode_navigation.count() * NAVIGATION_ROW_HEIGHT + 2,
             NAVIGATION_ROW_HEIGHT * 8 + 2,
@@ -188,8 +183,9 @@ class CollectionPanel(QtWidgets.QWidget):
         header.setSectionResizeMode(0, QtWidgets.QHeaderView.Stretch)
         layout.addWidget(self.notes_tree, 1)
 
-    def set_result_count(self, count: int, *, query: bool = False) -> None:
-        noun = "note" if count == 1 else "notes"
+    def set_result_count(self, count: int, *, query: bool = False, all_files: bool = False) -> None:
+        singular = "file" if all_files else "note"
+        noun = singular if count == 1 else f"{singular}s"
         suffix = " found" if query else ""
         self.result_count.setText(f"{count} {noun}{suffix}")
 
@@ -221,23 +217,36 @@ class EditorPanel(QtWidgets.QWidget):
     def _welcome_page(self) -> QtWidgets.QWidget:
         page = QtWidgets.QWidget()
         page.setObjectName("welcomeState")
-        layout = QtWidgets.QVBoxLayout(page)
-        layout.setContentsMargins(48, 48, 48, 48)
-        layout.addStretch()
+        page_layout = QtWidgets.QVBoxLayout(page)
+        page_layout.setContentsMargins(0, 0, 0, 0)
+        scroll = QtWidgets.QScrollArea()
+        scroll.setObjectName("welcomeScroll")
+        scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
+        scroll.setWidgetResizable(True)
+        body = QtWidgets.QWidget()
+        body.setObjectName("welcomeState")
+        layout = QtWidgets.QVBoxLayout(body)
+        layout.setContentsMargins(24, 32, 24, 32)
+        layout.addStretch(1)
+        centered = QtWidgets.QHBoxLayout()
+        centered.setContentsMargins(0, 0, 0, 0)
+        centered.addStretch(1)
         content = QtWidgets.QWidget()
         content.setMaximumWidth(680)
+        content.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum)
         content_layout = QtWidgets.QVBoxLayout(content)
+        content_layout.setContentsMargins(0, 0, 0, 0)
         content_layout.setSpacing(16)
         eyebrow = QtWidgets.QLabel("LOCAL-FIRST NOTES")
         eyebrow.setProperty("role", "eyebrow")
-        self.empty_title = QtWidgets.QLabel("Your writing space is ready")
+        self.empty_title = WrappingLabel("Your writing space is ready")
         self.empty_title.setObjectName("emptyStateTitle")
         self.empty_title.setProperty("role", "helpTitle")
-        self.empty_message = QtWidgets.QLabel(
+        self.empty_message = WrappingLabel(
             "Create a note, task, code snippet, or research entry. Your source remains an "
             "ordinary Markdown or text file in this workspace."
         )
-        self.empty_message.setWordWrap(True)
+        self.empty_message.setObjectName("emptyStateMessage")
         actions = QtWidgets.QHBoxLayout()
         create = QtWidgets.QPushButton("Create a note")
         create.setProperty("role", "primary")
@@ -251,8 +260,12 @@ class EditorPanel(QtWidgets.QWidget):
         content_layout.addWidget(self.empty_title)
         content_layout.addWidget(self.empty_message)
         content_layout.addLayout(actions)
-        layout.addWidget(content, alignment=QtCore.Qt.AlignHCenter)
-        layout.addStretch()
+        centered.addWidget(content, 8)
+        centered.addStretch(1)
+        layout.addLayout(centered)
+        layout.addStretch(1)
+        scroll.setWidget(body)
+        page_layout.addWidget(scroll)
         return page
 
     def _document_page(self) -> QtWidgets.QWidget:
@@ -816,9 +829,12 @@ class PromotionPanel(QtWidgets.QWidget):
         destination = self._destinations[index]
         folder = destination.directory or "repository root"
         branch = destination.base_branch or "repository default"
+        catalog = f"\nCatalog: {destination.catalog_path}" if destination.catalog_path else ""
+        if destination.catalog_preserve_categories:
+            catalog += "\nOrganization: preserve categories"
         self.destination_details.setText(
             f"Repository: {destination.repository}\n"
-            f"Exact folder: {folder}\nBase branch: {branch}"
+            f"Exact folder: {folder}\nBase branch: {branch}{catalog}"
         )
         self.prepare_button.setText("Prepare exact changes")
 
@@ -827,10 +843,13 @@ class PromotionPanel(QtWidgets.QWidget):
         folder = plan.destination.directory or "repository root (explicit)"
         targets = ", ".join(item.target_path.as_posix() for item in plan.files)
         branch = plan.preview_base_branch or plan.destination.base_branch or "repository default"
+        catalog = f"Catalog: {plan.destination.catalog_path}. " if plan.destination.catalog_path else ""
+        if plan.destination.catalog_preserve_categories:
+            catalog += "Categories preserved. "
         self.preview_state.setText(
             f"Prepared {plan.id} for {plan.destination.repository}. "
             f"Base branch: {branch}. Exact folder: {folder}. Exact target files: {targets}. "
-            "Inspect every change before continuing."
+            f"{catalog}Inspect every change before continuing."
         )
         self.submit_button.setEnabled(True)
 

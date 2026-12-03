@@ -18,7 +18,7 @@ from .desktop_design import (
     WINDOW_MIN_WIDTH,
     apply_desktop_theme,
 )
-from .mode_catalog import ModeDefinition
+from .mode_catalog import ModeDefinition, navigation_definitions
 from .models import ArtifactKind, ArtifactRecord
 from .github_api import GitHubApiClient
 from .promotion import PromotionService
@@ -93,7 +93,7 @@ class MainWindow(QtWidgets.QMainWindow):
             interface_scale,
         )
         self.commands.build_menus()
-        self.commands.build_toolbar()
+        self.commands.build_toolbar(self.theme)
         self._connect_editor_fields()
         self._restore_layout_state()
         self.refresh()
@@ -454,7 +454,11 @@ class MainWindow(QtWidgets.QMainWindow):
             if selected == artifact.path:
                 selected_item = item
         self._visible_notes = by_path
-        self.collection_panel.set_result_count(len(artifacts), query=bool(query))
+        definition = self.library_panel.current_definition()
+        self.collection_panel.set_result_count(
+            len(artifacts), query=bool(query),
+            all_files=definition is not None and definition.id == "all",
+        )
         self.promotion_panel.set_notes(tuple(self.application.artifacts()))
         if not query:
             self.notes_tree.expandAll()
@@ -925,7 +929,7 @@ class MainWindow(QtWidgets.QMainWindow):
                     interface_scale,
                     float(config.appearance["font_scale"]),
                 )
-                self.commands.apply_interface_scale(interface_scale)
+                self.commands.apply_interface_scale(interface_scale, theme=self.theme)
             self._rebuild_navigation(config.enabled_modes, config.default_mode)
             self.refresh()
             if preferred_destination:
@@ -951,14 +955,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self._navigation_guard = True
         try:
             navigation.clear()
-            navigation.add_definition(ModeDefinition("all", "All notes", None))
-            from .mode_catalog import mode_definitions
-
-            for definition in mode_definitions(enabled_modes):
+            for definition in navigation_definitions(enabled_modes, include_help=True):
                 navigation.add_definition(definition)
-            navigation.add_definition(
-                ModeDefinition("help", "Getting Started", None, view="help")
-            )
             target = 0
             for row in range(navigation.count()):
                 definition = navigation.item(row).data(QtCore.Qt.UserRole)
@@ -1008,6 +1006,8 @@ class MainWindow(QtWidgets.QMainWindow):
         targets = "\n".join(
             f"• {item.target_path.as_posix()}" for item in prepared.files
         )
+        if prepared.destination.catalog_path:
+            targets += f"\n• {prepared.destination.catalog_path} (generated catalog)"
         answer = QtWidgets.QMessageBox.warning(
             self,
             "Create draft pull request",

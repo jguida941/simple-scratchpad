@@ -96,7 +96,7 @@ MIDNIGHT = DesktopTheme(
     background="#0d1117",
     surface="#161b22",
     surface_raised="#1c2330",
-    editor="#0d1117",
+    editor="#161b22",
     border="#2d3648",
     border_strong="#3d4a63",
     text="#e6edf3",
@@ -250,8 +250,13 @@ QToolBar {{
     background: {theme.surface};
     border: 0;
     border-bottom: 1px solid {theme.border};
-    spacing: 0;
+    spacing: {HALF_GRID}px;
     padding: {HALF_GRID}px {HALF_GRID}px;
+}}
+QToolBar::separator {{
+    background: {theme.border};
+    width: 1px;
+    margin: {HALF_GRID}px 2px;
 }}
 QToolBar QWidget {{
     background: transparent;
@@ -265,7 +270,8 @@ QToolBar QToolButton {{
     max-height: {action_control_height}px;
     padding: 0 2px;
 }}
-QToolBar QToolButton:hover {{
+QToolBar QToolButton:hover,
+QToolBar QToolButton:checked {{
     background: {theme.list_hover};
     border-color: {theme.border};
 }}
@@ -302,22 +308,25 @@ QLabel[role="helpTitle"] {{
     font-size: {title}px;
     font-weight: 700;
 }}
-QLabel#kindBadge,
 QLabel#localBadge {{
-    background: {theme.surface_raised};
-    border: 1px solid {theme.border};
-    border-radius: {theme.radius_control}px;
+    background: transparent;
+    border: 0;
     color: {theme.text_secondary};
-    font-size: {small}px;
-    min-height: {action_control_height}px;
-    max-height: {action_control_height}px;
-    padding: 0 {GRID}px;
+    font-size: {meta}px;
+    padding: 0;
 }}
 QLabel#kindBadge {{
     background: {theme.accent};
+    border-width: 1px;
+    border-style: solid;
     border-color: {theme.accent};
+    border-radius: {theme.radius_control}px;
     color: {theme.text_inverse};
+    font-size: {small}px;
     font-weight: 700;
+    min-height: {action_control_height}px;
+    max-height: {action_control_height}px;
+    padding: 0 {GRID}px;
 }}
 QLineEdit,
 QComboBox,
@@ -612,6 +621,7 @@ QSplitter::handle {{
 QSplitter#workspaceSplitter::handle {{
     background: {theme.border};
     width: 6px;
+    margin: 0 2px;
 }}
 QSplitter#workspaceSplitter::handle:hover {{
     background: {theme.focus};
@@ -621,7 +631,7 @@ QSplitter#promotionWorkflowSplitter::handle {{
     width: {GRID * 2}px;
 }}
 QSplitter#librarySplitter::handle:vertical {{
-    background: {theme.border_strong};
+    background: {theme.border};
     height: 6px;
     margin: 2px 0;
 }}
