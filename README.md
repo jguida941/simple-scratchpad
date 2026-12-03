@@ -1,6 +1,6 @@
 # NodePad
 
-[![CI](https://github.com/jguida941/NodePad/actions/workflows/ci.yml/badge.svg)](https://github.com/jguida941/NodePad/actions/workflows/ci.yml)
+[![Release qualification](https://github.com/jguida941/NodePad/actions/workflows/ci.yml/badge.svg?branch=development&event=pull_request)](https://github.com/jguida941/NodePad/actions/workflows/ci.yml?query=branch%3Adevelopment+event%3Apull_request)
 
 NodePad is a local-first document hub for organizing and publishing documents across multiple GitHub repositories.
 Keep notes, tasks, code snippets, and research in one workspace, then send selected
