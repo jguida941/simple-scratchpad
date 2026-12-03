@@ -816,9 +816,10 @@ class PromotionPanel(QtWidgets.QWidget):
         destination = self._destinations[index]
         folder = destination.directory or "repository root"
         branch = destination.base_branch or "repository default"
+        catalog = f"\nCatalog: {destination.catalog_path}" if destination.catalog_path else ""
         self.destination_details.setText(
             f"Repository: {destination.repository}\n"
-            f"Exact folder: {folder}\nBase branch: {branch}"
+            f"Exact folder: {folder}\nBase branch: {branch}{catalog}"
         )
         self.prepare_button.setText("Prepare exact changes")
 
@@ -827,10 +828,11 @@ class PromotionPanel(QtWidgets.QWidget):
         folder = plan.destination.directory or "repository root (explicit)"
         targets = ", ".join(item.target_path.as_posix() for item in plan.files)
         branch = plan.preview_base_branch or plan.destination.base_branch or "repository default"
+        catalog = f"Catalog: {plan.destination.catalog_path}. " if plan.destination.catalog_path else ""
         self.preview_state.setText(
             f"Prepared {plan.id} for {plan.destination.repository}. "
             f"Base branch: {branch}. Exact folder: {folder}. Exact target files: {targets}. "
-            "Inspect every change before continuing."
+            f"{catalog}Inspect every change before continuing."
         )
         self.submit_button.setEnabled(True)
 

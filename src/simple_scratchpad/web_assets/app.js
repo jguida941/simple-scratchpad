@@ -725,6 +725,11 @@ class WorkbenchController {
                     repository: value('repository'),
                     directory: value('directory'),
                     base_branch: value('base_branch') || null,
+                    catalog_path: value('catalog_path') || null,
+                    catalog_marker: value('catalog_marker') || 'scratchpad',
+                    catalog_create:
+                        Boolean(value('catalog_path')) && value('catalog_create') === 'yes',
+                    catalog_format: value('catalog_format'),
                 };
             }
 
@@ -912,8 +917,9 @@ class WorkbenchController {
                 return item.name === document.getElementById('promotionDestination').value;
             });
             const target = destination?.directory || 'repository root';
+            const catalog = destination?.catalog_path ? ` and ${destination.catalog_path}` : '';
             document.getElementById('promotionState').textContent =
-                `Prepared ${paths.length} ${paths.length === 1 ? 'note' : 'notes'} for ${target}`;
+                `Prepared ${paths.length} ${paths.length === 1 ? 'note' : 'notes'} for ${target}${catalog}`;
             document.getElementById('submitPromotionButton').disabled = false;
         } catch (error) {
             this.reportError(error);

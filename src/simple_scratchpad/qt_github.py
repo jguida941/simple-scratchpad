@@ -90,7 +90,27 @@ class GitHubDestinationDialog(QtWidgets.QDialog):
         form.addRow("Repository", self.repository)
         form.addRow("Base branch", self.branch)
         form.addRow("Folder", self.directory)
+        self.catalog_path = QtWidgets.QLineEdit((initial.catalog_path or "") if initial else "")
+        self.catalog_path.setObjectName("githubCatalogPath")
+        self.catalog_path.setPlaceholderText("README.md or docs/INDEX.md (optional)")
+        self.catalog_marker = QtWidgets.QLineEdit(initial.catalog_marker if initial else "scratchpad")
+        self.catalog_marker.setObjectName("githubCatalogMarker")
+        self.catalog_format = QtWidgets.QComboBox()
+        self.catalog_format.setObjectName("githubCatalogFormat")
+        for label, value in (("Markdown and text", "both"), ("Markdown only", "markdown"), ("Text only", "text")):
+            self.catalog_format.addItem(label, value)
+        if initial is not None:
+            self.catalog_format.setCurrentIndex(self.catalog_format.findData(initial.catalog_format))
+        self.catalog_create = QtWidgets.QCheckBox("Allow creating a new managed index block")
+        self.catalog_create.setObjectName("githubCatalogCreate")
+        self.catalog_create.setChecked(bool(initial and initial.catalog_create))
+        form.addRow("Catalog file", self.catalog_path)
+        form.addRow("Marker ID", self.catalog_marker)
+        form.addRow("Include files", self.catalog_format)
+        form.addRow("", self.catalog_create)
         layout.addLayout(form)
+        self.catalog_path.textChanged.connect(self._catalog_enabled)
+        self._catalog_enabled()
 
         name_help = QtWidgets.QLabel(
             "Saved name is only a label inside Scratchpad. It does not change the "
@@ -122,6 +142,14 @@ class GitHubDestinationDialog(QtWidgets.QDialog):
 
         if auto_refresh:
             QtCore.QTimer.singleShot(0, self.refresh_repositories)
+
+    def _catalog_enabled(self, *_args) -> None:
+        enabled = bool(self.catalog_path.text().strip())
+        self.catalog_marker.setEnabled(enabled)
+        self.catalog_format.setEnabled(enabled)
+        self.catalog_create.setEnabled(enabled)
+        if not enabled:
+            self.catalog_create.setChecked(False)
 
     def _set_busy(self, busy: bool) -> None:
         self._busy = busy
@@ -319,6 +347,11 @@ class GitHubDestinationDialog(QtWidgets.QDialog):
         if not self._has_complete_choice():
             self._show_error("Choose a saved name, repository, branch, and folder.")
             return
+        try:
+            self.destination()
+        except ValueError as exc:
+            self._show_error(exc)
+            return
         self.accept()
 
     def destination(self) -> GitHubDestination:
@@ -329,5 +362,8 @@ class GitHubDestinationDialog(QtWidgets.QDialog):
             str(self.repository.currentData()),
             str(self.directory.currentData() or ""),
             self.branch.currentText().strip(),
-            **(self._initial.catalog_fields() if self._initial else {}),
+            catalog_path=self.catalog_path.text().strip() or None,
+            catalog_marker=self.catalog_marker.text().strip() if self.catalog_path.text().strip() else "scratchpad",
+            catalog_create=self.catalog_create.isChecked(),
+            catalog_format=str(self.catalog_format.currentData()) if self.catalog_path.text().strip() else "both",
         )

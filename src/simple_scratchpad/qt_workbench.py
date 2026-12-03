@@ -1008,6 +1008,8 @@ class MainWindow(QtWidgets.QMainWindow):
         targets = "\n".join(
             f"• {item.target_path.as_posix()}" for item in prepared.files
         )
+        if prepared.destination.catalog_path:
+            targets += f"\n• {prepared.destination.catalog_path} (generated catalog)"
         answer = QtWidgets.QMessageBox.warning(
             self,
             "Create draft pull request",

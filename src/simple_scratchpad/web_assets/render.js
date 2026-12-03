@@ -378,7 +378,8 @@ export class WorkbenchRenderer {
 
         const directory = destination.directory || 'repository root';
         const branch = destination.base_branch || 'repository default';
-        details.textContent = `${destination.repository} · Folder: ${directory} · Base: ${branch}`;
+        const catalog = destination.catalog_path ? ` · Catalog: ${destination.catalog_path}` : '';
+        details.textContent = `${destination.repository} · Folder: ${directory} · Base: ${branch}${catalog}`;
     }
 
     destinationLabel(destination) {
@@ -419,6 +420,28 @@ export class WorkbenchRenderer {
             this.settingInput('OWNER/REPOSITORY', 'repository', destination.repository || ''),
             this.settingInput('Directory', 'directory', destination.directory || ''),
             this.settingInput('Base branch', 'base_branch', destination.base_branch || ''),
+            this.settingInput(
+                'Catalog file (optional)',
+                'catalog_path',
+                destination.catalog_path || '',
+            ),
+            this.settingInput(
+                'Marker ID',
+                'catalog_marker',
+                destination.catalog_marker || 'scratchpad',
+            ),
+            this.settingSelect(
+                'Include files',
+                'catalog_format',
+                ['both', 'markdown', 'text'],
+                destination.catalog_format || 'both',
+            ),
+            this.settingSelect(
+                'Allow creating block',
+                'catalog_create',
+                ['no', 'yes'],
+                destination.catalog_create ? 'yes' : 'no',
+            ),
             this.removeRowButton('destination'),
         );
         element('settingsDestinations').append(row);

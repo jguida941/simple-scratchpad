@@ -402,11 +402,11 @@ class SettingsDialog(QtWidgets.QDialog):
             "Choose Add from GitHub to load repositories, branches, and folders from your connected account. "
             "Saving opens Send to GitHub with that exact target selected.",
         )
-        self.destinations = QtWidgets.QTableWidget(0, 4)
+        self.destinations = QtWidgets.QTableWidget(0, 5)
         self.destinations.setObjectName("githubDestinationsTable")
         self._configure_table(self.destinations)
         self.destinations.setHorizontalHeaderLabels(
-            ["Saved name", "Repository", "Folder", "Base branch"]
+            ["Saved name", "Repository", "Folder", "Base branch", "Catalog"]
         )
         header = self.destinations.horizontalHeader()
         header.setSectionResizeMode(0, QtWidgets.QHeaderView.Interactive)
@@ -415,6 +415,8 @@ class SettingsDialog(QtWidgets.QDialog):
         header.setSectionResizeMode(3, QtWidgets.QHeaderView.ResizeToContents)
         self.destinations.setColumnWidth(0, 180)
         self.destinations.setColumnWidth(2, 180)
+        header.setSectionResizeMode(4, QtWidgets.QHeaderView.Interactive)
+        self.destinations.setColumnWidth(4, 140)
         self.destinations.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
         self.destinations.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
         for destination in self.config.destinations:
@@ -425,6 +427,7 @@ class SettingsDialog(QtWidgets.QDialog):
                     destination.repository,
                     destination.directory,
                     destination.base_branch or "",
+                    destination.catalog_path or "Off",
                 ],
             )
             self.destinations.item(self.destinations.rowCount() - 1, 0).setData(
@@ -506,6 +509,7 @@ class SettingsDialog(QtWidgets.QDialog):
                 destination.repository,
                 destination.directory,
                 destination.base_branch or "",
+                destination.catalog_path or "Off",
             ],
         )
         row = self.destinations.rowCount() - 1
@@ -546,6 +550,7 @@ class SettingsDialog(QtWidgets.QDialog):
                 destination.repository,
                 destination.directory,
                 destination.base_branch or "",
+                destination.catalog_path or "Off",
             ],
         )
         self.destinations.item(row, 0).setData(QtCore.Qt.UserRole, destination.catalog_fields())
