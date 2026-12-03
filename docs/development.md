@@ -50,6 +50,21 @@ The maintained browser source follows public guidance from
 Prettier owns formatting and ESLint owns JavaScript lint. Mode names and field schemas come from the
 server response; JavaScript does not maintain a second mode-to-kind table.
 
+## Browser layout verification
+
+The optional browser smoke script exercises the real loopback app at 1440px and 1040px
+using a disposable workspace. It verifies the full-width editor, focus, workspace name,
+local status, file filters, save, and destination settings. The Linux web CI job installs
+Playwright for verification only and uses the runner's existing Chrome or Chromium executable.
+It does not add browser automation dependencies to the Scratchpad application environment.
+
+To run the check manually, use a separate verification environment with the web extra
+and Playwright installed, and an existing Chromium or Chrome binary:
+
+```console
+python scripts/verify_browser_layout.py --browser /path/to/chrome
+```
+
 ## Full local preflight
 
 ```console

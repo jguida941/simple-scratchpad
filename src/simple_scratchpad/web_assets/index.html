@@ -605,13 +605,8 @@
         <dialog id="settingsDialog" aria-labelledby="settingsDialogTitle">
             <form id="settingsForm" method="dialog" class="dialog-form">
                 <div class="dialog-heading">
-                    <p class="eyebrow">One configuration</p>
                     <h2 id="settingsDialogTitle">Workspace settings</h2>
-                    <p>
-                        This is the same validated <code>scratchpad.toml</code> used by the CLI,
-                        desktop, and web interfaces. A recoverable backup is written before
-                        replacement.
-                    </p>
+                    <p>Changes apply to this workspace.</p>
                 </div>
                 <div
                     id="settingsTabList"
@@ -743,7 +738,7 @@
                 >
                     <div class="settings-intro">
                         <h3>Workspace</h3>
-                        <p>Choose which note views and destination folders are offered.</p>
+                        <p>Choose the file types available in your sidebar.</p>
                     </div>
                     <div class="field-group">
                         <span id="settingsModesLabel" class="field-label">Enabled modes</span>
@@ -794,10 +789,7 @@
                 >
                     <div class="settings-intro">
                         <h3>GitHub destinations</h3>
-                        <p>
-                            Each destination names an exact repository, folder, and optional base
-                            branch used by the reviewed GitHub workflow.
-                        </p>
+                        <p>Save a repository and folder for future publication.</p>
                     </div>
                     <div id="settingsDestinations" class="settings-rows"></div>
                     <button id="addDestinationButton" class="button button-secondary" type="button">

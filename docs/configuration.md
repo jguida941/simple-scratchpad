@@ -69,7 +69,7 @@ base_branch = "main"
 
 The desktop Settings dialog edits common settings as controls: default mode, enabled modes,
 categories, theme, editor text size (`font_scale`), interface scale, GitHub destinations, and
-catalog projections. Guided settings separates these tasks into pages; Advanced TOML exposes
+catalog projections. Guided settings separates Appearance, Workspace, Shortcuts, GitHub, and Catalogs; Advanced TOML exposes
 the complete TOML for templates, shortcuts, and saved views.
 
 ![Guided desktop Settings with separate Appearance, Shortcuts, GitHub, and Catalogs task pages](images/gui-settings.png)

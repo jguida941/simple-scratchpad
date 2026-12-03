@@ -430,11 +430,13 @@ export class WorkbenchRenderer {
                 'Catalog file (optional)',
                 'catalog_path',
                 destination.catalog_path || '',
+                'Leave empty to publish without updating a destination index.',
             ),
             this.settingInput(
                 'Marker ID',
                 'catalog_marker',
                 destination.catalog_marker || 'scratchpad',
+                'Identifies the managed index section; legacy-readme selects the original README markers.',
             ),
             this.settingSelect(
                 'Include files',
@@ -447,12 +449,14 @@ export class WorkbenchRenderer {
                 'catalog_create',
                 ['no', 'yes'],
                 destination.catalog_create ? 'yes' : 'no',
+                'Allow a new index block only when the selected markers are absent.',
             ),
             this.settingSelect(
                 'Preserve categories',
                 'catalog_preserve_categories',
                 ['no', 'yes'],
                 destination.catalog_preserve_categories ? 'yes' : 'no',
+                'Keep the local category folders and group index links by category.',
             ),
             this.removeRowButton('destination'),
         );
@@ -475,7 +479,7 @@ export class WorkbenchRenderer {
         element('settingsProjections').append(row);
     }
 
-    settingInput(labelText, field, value) {
+    settingInput(labelText, field, value, help = '') {
         const group = document.createElement('label');
         const label = createTextElement('span', labelText);
         const input = document.createElement('input');
@@ -483,11 +487,15 @@ export class WorkbenchRenderer {
         input.type = 'text';
         input.dataset.settingField = field;
         input.value = value;
+        if (help) {
+            input.title = help;
+            group.title = help;
+        }
         group.append(label, input);
         return group;
     }
 
-    settingSelect(labelText, field, values, selected) {
+    settingSelect(labelText, field, values, selected, help = '') {
         const group = document.createElement('label');
         const label = createTextElement('span', labelText);
         const select = document.createElement('select');
@@ -500,6 +508,10 @@ export class WorkbenchRenderer {
             (value) => value,
         );
         select.value = selected;
+        if (help) {
+            select.title = help;
+            group.title = help;
+        }
         group.append(label, select);
         return group;
     }

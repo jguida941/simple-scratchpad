@@ -110,8 +110,8 @@ python run.py gui --root /path/to/scratchpad
 
 The desktop window provides:
 
-- a compact one-row command bar with Search and every common note action directly visible;
-- one Library sidebar combining modes, result count, and the note tree;
+- a compact one-row icon command bar with Search, grouped actions, and tooltips;
+- one Library sidebar combining file views, result count, and the file tree;
 - rendered Markdown preview and full source editor;
 - always-visible editor boundaries plus a hideable Inspector for tags, status, and mode fields;
 - capture, move, attach, trash, restore, and empty-trash confirmation;
@@ -171,6 +171,10 @@ token during bootstrap and sends it in a request header for changes. Modes and t
 come from the server/configuration response rather than a second hard-coded JavaScript vocabulary.
 Search is debounced, older requests are cancelled, and only the newest result is admitted. User
 content is rendered with DOM text nodes rather than inserted as HTML.
+
+Both interfaces use **All files** for notes, tasks, snippets, and research together. **Notes**
+shows only ordinary notes; Tasks, Code, and Research filter by artifact kind. The Write surface
+uses the full available editor width; browser Preview keeps a narrower reading measure.
 
 The browser interface supports capture, search, mode fields, Markdown preview, explicit save/revert,
 trash/restore, configuration, maintenance, and reviewed GitHub promotion. It uses the same optimistic

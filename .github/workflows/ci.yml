@@ -66,6 +66,19 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check:web
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+      - name: Install browser verification dependencies
+        run: python -m pip install ".[web]" playwright
+      - name: Exercise the workbench with the runner's existing browser
+        run: python scripts/verify_browser_layout.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: browser-workbench-smoke
+          path: build/browser-smoke/
+          if-no-files-found: error
 
   package:
     name: Build and inspect distributions
