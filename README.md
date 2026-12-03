@@ -120,6 +120,8 @@ markers, including this guide, remains handwritten.
 
 <!-- SCRATCHPAD_INDEX_START -->
 
-_No notes captured yet._
+### Scratchpad Smoke Test
+
+- [Existing smoke note](scratchpad-smoke/notes/existing-note.md)
 
 <!-- SCRATCHPAD_INDEX_END -->
