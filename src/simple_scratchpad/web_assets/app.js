@@ -16,6 +16,7 @@ class WorkbenchController {
         this.promotionArtifacts = [];
         this.promotionSelectedPaths = new Set();
         this.recoveringPromotion = null;
+        this.promotionReviewSequence = 0;
         this.activeSettingsPanel = 'appearanceSettingsPanel';
     }
 
@@ -148,6 +149,9 @@ class WorkbenchController {
         });
         document.getElementById('recoverPromotionButton').addEventListener('click', () => {
             this.reopenPromotion(document.getElementById('promotionRecoveryPlan').value);
+        });
+        document.getElementById('newPromotionButton').addEventListener('click', () => {
+            this.resetPreparedPromotion();
         });
         document.querySelectorAll('[data-close-dialog]').forEach((button) => {
             button.addEventListener('click', () => {
@@ -895,8 +899,14 @@ class WorkbenchController {
     }
 
     async reopenPromotion(identity) {
+        this.resetPreparedPromotion();
+        const sequence = this.promotionReviewSequence;
         try {
             const plan = await this.api.reviewPromotion(identity);
+            if (sequence !== this.promotionReviewSequence) {
+                return;
+            }
+            this.renderer.savedPromotion(plan);
             this.recoveringPromotion = plan;
             this.state.preparedPromotionId = plan.id;
             document.getElementById('promotionPreview').value = plan.preview;
@@ -933,8 +943,10 @@ class WorkbenchController {
     }
 
     resetPreparedPromotion() {
+        this.promotionReviewSequence += 1;
         this.state.preparedPromotionId = null;
         this.recoveringPromotion = null;
+        this.renderer.newPromotion();
         document.getElementById('submitPromotionButton').textContent = 'Create draft PR…';
         const details = document.getElementById('promotionIdentity');
         details.hidden = true;
@@ -957,18 +969,22 @@ class WorkbenchController {
         }
 
         this.resetPreparedPromotion();
+        const sequence = this.promotionReviewSequence;
+        const destinationName = document.getElementById('promotionDestination').value;
+        const destination = this.state.workspace.destinations.find((item) => {
+            return item.name === destinationName;
+        });
         try {
             const plan = await this.api.preparePromotion({
-                destination: document.getElementById('promotionDestination').value,
+                destination: destinationName,
                 paths,
             });
+            const preview = await this.api.previewPromotion(plan.id);
+            if (sequence !== this.promotionReviewSequence) {
+                return;
+            }
             this.state.preparedPromotionId = plan.id;
-            document.getElementById('promotionPreview').value = await this.api.previewPromotion(
-                plan.id,
-            );
-            const destination = this.state.workspace.destinations.find((item) => {
-                return item.name === document.getElementById('promotionDestination').value;
-            });
+            document.getElementById('promotionPreview').value = preview;
             const target = destination?.directory || 'repository root';
             const catalog = destination?.catalog_path ? ` and ${destination.catalog_path}` : '';
             document.getElementById('promotionState').textContent =

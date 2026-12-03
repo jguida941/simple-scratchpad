@@ -396,6 +396,40 @@ export class WorkbenchRenderer {
         details.textContent = lines.join('\n');
     }
 
+    savedPromotion(plan) {
+        const lines = [
+            plan.repository,
+            `Folder: ${plan.directory || 'repository root'}`,
+            `Base: ${plan.base_branch}`,
+        ];
+        if (plan.catalog_path) {
+            lines.push(`Catalog: ${plan.catalog_path}`);
+        }
+        if (plan.preserve_categories) {
+            lines.push('Preserve note categories');
+        }
+        element('promotionSavedName').textContent = plan.destination;
+        element('promotionSavedDetails').textContent = lines.join('\n');
+        const files = element('promotionSavedFiles');
+        files.replaceChildren();
+        for (const file of plan.files) {
+            files.append(createTextElement('li', file.target));
+        }
+        if (plan.catalog_path) {
+            files.append(createTextElement('li', plan.catalog_path));
+        }
+        element('promotionForm').hidden = true;
+        element('promotionSavedSetup').hidden = false;
+    }
+
+    newPromotion() {
+        element('promotionSavedSetup').hidden = true;
+        element('promotionForm').hidden = false;
+        element('promotionSavedName').textContent = '';
+        element('promotionSavedDetails').textContent = '';
+        element('promotionSavedFiles').replaceChildren();
+    }
+
     destinationLabel(destination) {
         const directory = destination.directory || 'repository root';
         return `${destination.name}: ${destination.repository} / ${directory}`;

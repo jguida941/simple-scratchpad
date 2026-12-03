@@ -257,6 +257,13 @@ def create_web_app(root: str | Path) -> Starlette:
                 return JSONResponse({"error": "publication is not incomplete"}, status_code=409)
             return JSONResponse({
                 **promotion_summary(plan),
+                "directory": plan.destination.directory,
+                "catalog_path": plan.destination.catalog_path,
+                "preserve_categories": plan.destination.catalog_preserve_categories,
+                "files": [
+                    {"source": item.source_path.as_posix(), "target": item.target_path.as_posix()}
+                    for item in plan.files
+                ],
                 "preview": promotions.reviewed_preview(identity),
             })
         if action == "submit" and request.method == "POST":
