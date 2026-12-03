@@ -1,4 +1,4 @@
-"""Authenticated GitHub discovery without storing credentials in Scratchpad.
+"""Authenticated GitHub discovery without storing credentials in NodePad.
 
 GitHub CLI owns authentication and credential storage.  This adapter uses
 ``gh api`` with argument arrays to project repository, branch, and directory

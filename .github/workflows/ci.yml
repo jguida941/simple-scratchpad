@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: scratchpad-release-qualification
+  group: nodepad-release-qualification
   cancel-in-progress: false
 
 jobs:
@@ -134,13 +134,13 @@ jobs:
       - run: python -m pip install -e ".[test]"
       - run: python -m build
       - run: python -m pytest -m packaging
-      - run: python -m venv /tmp/scratchpad-base
-      - run: /tmp/scratchpad-base/bin/python -m pip install --no-deps dist/*.whl
-      - run: /tmp/scratchpad-base/bin/python -c "import importlib.util, simple_scratchpad; assert importlib.util.find_spec('PySide6') is None"
-      - run: /tmp/scratchpad-base/bin/python -m pip check
-      - run: python -m venv /tmp/scratchpad-gui
-      - run: /tmp/scratchpad-gui/bin/python -m pip install ".[gui]"
-      - run: /tmp/scratchpad-gui/bin/python -m pip check
+      - run: python -m venv /tmp/nodepad-base
+      - run: /tmp/nodepad-base/bin/python -m pip install --no-deps dist/*.whl
+      - run: /tmp/nodepad-base/bin/python -c "import importlib.util, nodepad; assert importlib.util.find_spec('PySide6') is None"
+      - run: /tmp/nodepad-base/bin/python -m pip check
+      - run: python -m venv /tmp/nodepad-gui
+      - run: /tmp/nodepad-gui/bin/python -m pip install ".[gui]"
+      - run: /tmp/nodepad-gui/bin/python -m pip check
 
   repository-boot-canary:
     needs: candidate

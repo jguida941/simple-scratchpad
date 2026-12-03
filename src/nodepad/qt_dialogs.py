@@ -1,4 +1,4 @@
-"""Focused Qt dialogs that adapt shared Scratchpad services."""
+"""Focused Qt dialogs that adapt shared NodePad services."""
 
 from __future__ import annotations
 
@@ -704,7 +704,7 @@ class SettingsDialog(QtWidgets.QDialog):
                 self._cell(self.projections, row, 0),
                 Path(self._cell(self.projections, row, 1)),
                 self._cell(self.projections, row, 2) or "full",
-                self._cell(self.projections, row, 3) or "Scratchpad Index",
+                self._cell(self.projections, row, 3) or "NodePad Index",
                 tuple(ArtifactKind.parse(value) for value in self._csv(self._cell(self.projections, row, 4))),
                 self._csv(self._cell(self.projections, row, 5)),
             )

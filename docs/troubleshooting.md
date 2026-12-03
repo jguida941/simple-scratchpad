@@ -3,7 +3,7 @@
 ## Start with diagnostics
 
 ```console
-scratchpad doctor
+nodepad doctor
 ```
 
 `doctor` is read-only. It checks configuration, discovery paths, metadata, catalog ownership and
@@ -12,9 +12,9 @@ freshness, broken catalog links, trash payloads and checksums, and incomplete re
 ## Catalog is stale
 
 ```console
-scratchpad reindex --check
-scratchpad reindex
-scratchpad doctor
+nodepad reindex --check
+nodepad reindex
+nodepad doctor
 ```
 
 `--check` writes nothing and exits with status 1 when any configured projection differs from its
@@ -30,23 +30,23 @@ permission. See [marker ownership](catalogs.md#marker-ownership).
 Move and restore never overwrite. Choose another repository-relative target:
 
 ```console
-scratchpad trash restore ENTRY_ID --target recovered/note.md
+nodepad trash restore ENTRY_ID --target recovered/note.md
 ```
 
 The extension must match the artifact format.
 
 ## Corrupt trash or incomplete recovery
 
-Do not empty trash. Preserve `.scratchpad/trash/` and inspect the entry named by `doctor`. A checksum
+Do not empty trash. Preserve `.nodepad/trash/` and inspect the entry named by `doctor`. A checksum
 mismatch means the manifest and payload disagree. An incomplete recovery may intentionally retain
 both a safe live artifact and its trash sidecar until metadata and catalog updates can be finished.
 
 ## Configuration rejected
 
 ```console
-scratchpad config validate
-scratchpad config backup list
-scratchpad config backup restore BACKUP_NAME
+nodepad config validate
+nodepad config backup list
+nodepad config backup restore BACKUP_NAME
 ```
 
 Invalid TOML or an invalid setting never replaces the current file. Review the constraints in
@@ -67,7 +67,7 @@ evidence that the app looks correct on a real display.
 
 ```console
 python run.py install --web-only --refresh
-python run.py web --root /path/to/scratchpad
+python run.py web --root /path/to/nodepad
 ```
 
 The server intentionally accepts only loopback clients and token-bearing mutations. Do not expose it
@@ -94,7 +94,7 @@ shared pip caches, or folders already moved to Trash. See
 First check `gh auth status` and list the saved publication plans:
 
 ```console
-scratchpad promote list
+nodepad promote list
 ```
 
 If the plan is `publishing` or `pushed`, do not create a new plan just because the PR is
@@ -103,15 +103,15 @@ publication and use **Resume saved publication**. Review the saved target and di
 confirm. From the CLI:
 
 ```console
-scratchpad promote preview PLAN_ID
-scratchpad promote submit PLAN_ID --yes
+nodepad promote preview PLAN_ID
+nodepad promote submit PLAN_ID --yes
 ```
 
 A successful push is not the same as successful PR creation. Recovery uses the saved branch
 and commit, even if the current destination picker or local settings have changed. If the
 branch, base or existing PR no longer matches, stop and inspect the remote state. Do not force
 push, delete the saved plan, or automatically adopt an older orphan branch without knowing
-what was published. Keep `.scratchpad/promotions/` intact while resolving the failure.
+what was published. Keep `.nodepad/promotions/` intact while resolving the failure.
 
 If the plan is only prepared or previewed and the source or destination has changed, prepare
 a fresh plan and review it again. If a publication has no content changes, there is no PR to

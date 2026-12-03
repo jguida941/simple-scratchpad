@@ -1,4 +1,4 @@
-"""Focused native panels for the Simple Scratchpad desktop window.
+"""Focused native panels for the NodePad desktop window.
 
 These widgets own presentation structure only.  They emit user intent and
 expose fields; :mod:`qt_workbench` remains the adapter that calls the shared
@@ -548,7 +548,7 @@ class PromotionPanel(QtWidgets.QWidget):
         title.setProperty("role", "helpTitle")
         explanation = QtWidgets.QLabel(
             "Choose a saved repository destination, review the exact file changes, then separately "
-            "confirm a draft pull request. Your Scratchpad notes stay in this workspace."
+            "confirm a draft pull request. Your NodePad notes stay in this workspace."
         )
         explanation.setWordWrap(True)
         explanation.setMaximumWidth(820)
@@ -651,7 +651,7 @@ class PromotionPanel(QtWidgets.QWidget):
         _accessible(
             self.note_selector,
             "Notes to send",
-            "Check one or more Scratchpad notes to include in the GitHub preview",
+            "Check one or more NodePad notes to include in the GitHub preview",
         )
         setup_layout.addWidget(notes_help)
         setup_layout.addWidget(self.note_selector)

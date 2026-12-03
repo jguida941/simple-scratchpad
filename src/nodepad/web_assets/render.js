@@ -477,7 +477,7 @@ export class WorkbenchRenderer {
             this.settingInput(
                 'Marker ID',
                 'catalog_marker',
-                destination.catalog_marker || 'scratchpad',
+                destination.catalog_marker || 'nodepad',
                 'Identifies the managed index section; legacy-readme selects the original README markers.',
             ),
             this.settingSelect(

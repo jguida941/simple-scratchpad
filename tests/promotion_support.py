@@ -24,10 +24,10 @@ class LocalGitHub:
             **os.environ,
             "GIT_CONFIG_NOSYSTEM": "1",
             "GIT_CONFIG_GLOBAL": str(config),
-            "GIT_AUTHOR_NAME": "Scratchpad Regression",
-            "GIT_AUTHOR_EMAIL": "scratchpad@example.invalid",
-            "GIT_COMMITTER_NAME": "Scratchpad Regression",
-            "GIT_COMMITTER_EMAIL": "scratchpad@example.invalid",
+            "GIT_AUTHOR_NAME": "NodePad Regression",
+            "GIT_AUTHOR_EMAIL": "nodepad@example.invalid",
+            "GIT_COMMITTER_NAME": "NodePad Regression",
+            "GIT_COMMITTER_EMAIL": "nodepad@example.invalid",
         }
         for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"):
             self.env.pop(name, None)
@@ -118,4 +118,4 @@ class LocalGitHub:
             command[:2] == ["git", "push"] or command[:3] == ["gh", "pr", "create"]
             for command in self.commands
         )
-        assert not self.git("branch", "--list", "scratchpad/*")
+        assert not self.git("branch", "--list", "nodepad/*")

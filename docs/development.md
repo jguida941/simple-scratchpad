@@ -1,13 +1,13 @@
 # Development and testing
 
-Simple Scratchpad keeps one application layer and three presentation adapters so filesystem,
+NodePad keeps one application layer and three presentation adapters so filesystem,
 catalog, metadata, configuration, trash, and promotion behavior stays consistent in the CLI,
 desktop app, and browser workbench.
 
 ## Source map
 
 ```text
-src/simple_scratchpad/
+src/nodepad/
 ├── application.py       shared use cases and optimistic editing
 ├── core.py              path-safe filesystem repository and recoverable trash
 ├── configuration.py     validated user customization and backups

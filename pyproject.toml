@@ -3,9 +3,9 @@ requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "simple-scratchpad"
+name = "nodepad"
 version = "1.2.0"
-description = "A filesystem-first, multi-mode scratchpad with CLI, desktop, web, and GitHub promotion"
+description = "A local-first document hub for notes, tasks, research, and reviewed publishing to GitHub repositories"
 readme = "README.md"
 requires-python = ">=3.10,<3.15"
 authors = [{name = "Justin Guida"}]
@@ -33,15 +33,16 @@ test = [
 ]
 
 [project.scripts]
-scratchpad = "simple_scratchpad.cli:main"
-scratchpad-gui = "simple_scratchpad.gui:main"
-scratchpad-web = "simple_scratchpad.web:main"
+nodepad = "nodepad.cli:main"
+nodepad-gui = "nodepad.gui:main"
+nodepad-web = "nodepad.web:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+include = ["nodepad", "nodepad.*"]
 
 [tool.setuptools.package-data]
-simple_scratchpad = ["web_assets/*.html", "web_assets/*.css", "web_assets/*.js"]
+nodepad = ["web_assets/*.html", "web_assets/*.css", "web_assets/*.js"]
 
 [tool.pytest.ini_options]
 addopts = "-ra"

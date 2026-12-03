@@ -1,6 +1,6 @@
 # Installation and launch
 
-Simple Scratchpad supports Python 3.10 through 3.14 on macOS, Windows, and Linux. The base CLI has
+NodePad supports Python 3.10 through 3.14 on macOS, Windows, and Linux. The base CLI has
 no third-party runtime dependency. Qt and local-web dependencies are optional extras.
 
 ## Repository bootstrap
@@ -18,9 +18,9 @@ the desktop interface. It never installs globally and never evaluates a shell co
 Choose a different front door with the first argument:
 
 ```console
-python run.py gui --root /path/to/scratchpad
-python run.py web --root /path/to/scratchpad --port 8765
-python run.py cli --root /path/to/scratchpad list
+python run.py gui --root /path/to/nodepad
+python run.py web --root /path/to/nodepad --port 8765
+python run.py cli --root /path/to/nodepad list
 ```
 
 Open [http://127.0.0.1:8765](http://127.0.0.1:8765) after starting the web server (adjust the
@@ -86,7 +86,19 @@ Every separate checkout has its own environment. Other checkouts, files already 
 operating system's Trash, and previously downloaded packages in shared pip caches are not deleted.
 Logical file sizes are not a measurement of actual disk space reclaimed. For an environment previously moved to macOS
 Trash, open Trash and use Command-Shift-Period to show hidden files. Remove only the identified
-Scratchpad environment. To inspect the shared cache separately, use `python -m pip cache info`.
+NodePad environment. To inspect the shared cache separately, use `python -m pip cache info`.
+
+## Start fresh after the rename
+
+The canonical package, commands, configuration file, managed state directory, and
+catalog markers now use the NodePad name. Previous development workspaces are not
+migrated automatically. Keep them intact if they contain notes, metadata, or saved
+publication plans, and initialize a new workspace for testing this release.
+
+If reusing an earlier application checkout, close the running interfaces, deactivate
+its virtual environment, run `python run.py uninstall` to inspect the removal plan,
+and confirm with `python run.py uninstall --yes` before launching the renamed app.
+This removes the old local dependency environment, not workspace files.
 
 ## Install with pip in your own environment
 
@@ -102,7 +114,7 @@ python -m pip install -e ".[gui,web]"
 ```
 
 On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`. Installed commands are
-`scratchpad`, `scratchpad-gui`, and `scratchpad-web`.
+`nodepad`, `nodepad-gui`, and `nodepad-web`.
 
 ## Initialize a workspace
 
@@ -111,29 +123,29 @@ one central workspace for several repositories. Create the folder first. For exa
 or Linux:
 
 ```sh
-mkdir -p "$HOME/scratchpad-notes"
-python run.py cli --root "$HOME/scratchpad-notes" init --preset personal
+mkdir -p "$HOME/nodepad-notes"
+python run.py cli --root "$HOME/nodepad-notes" init --preset personal
 ```
 
 The `personal` preset maintains one complete `INDEX.md`. To open the same workspace in Qt
 or in the browser, pass its path to either launcher:
 
 ```console
-python run.py gui --root /path/to/scratchpad-notes
-python run.py web --root /path/to/scratchpad-notes
+python run.py gui --root /path/to/nodepad-notes
+python run.py web --root /path/to/nodepad-notes
 ```
 
-The other guides use the installed `scratchpad` command. If you have not activated an
+The other guides use the installed `nodepad` command. If you have not activated an
 environment containing it, use `python run.py cli` in its place, with the intended workspace root.
 
 Other presets are:
 
-- `project`: write the catalog to `docs/scratchpad-index.md`;
+- `project`: write the catalog to `docs/nodepad-index.md`;
 - `hybrid`: maintain `INDEX.md` plus a short README projection;
 - `legacy`: maintain the historical README index block;
 - `none`: start with no catalog projection.
 
-Initialization does not turn arbitrary project Markdown into Scratchpad artifacts. Reserved control
+Initialization does not turn arbitrary project Markdown into NodePad artifacts. Reserved control
 documents and application directories remain excluded.
 
 ## Workspace root selection
@@ -141,21 +153,21 @@ documents and application directories remain excluded.
 The installed CLI uses this precedence:
 
 1. explicit `--root`;
-2. `SCRATCHPAD_ROOT`;
+2. `NODEPAD_ROOT`;
 3. current directory.
 
 The compatibility wrapper at `scripts/capture.py` uses its repository root as the final fallback.
-The desktop app tries explicit `--root`, then `SCRATCHPAD_ROOT`, then a remembered initialized
+The desktop app tries explicit `--root`, then `NODEPAD_ROOT`, then a remembered initialized
 root, an already initialized current directory, and finally a native chooser. A directory
 containing only an ordinary markerless README is not treated as initialized by automatic discovery.
 The browser launcher uses explicit `--root` or its current directory; it does not currently use
-`SCRATCHPAD_ROOT` or the desktop's remembered root. Pass the same explicit path to each interface
+`NODEPAD_ROOT` or the desktop's remembered root. Pass the same explicit path to each interface
 when you want to share a workspace. The repository bootstrap runs commands from its checkout,
 so an omitted root may refer to the checkout itself.
 
 ```console
-export SCRATCHPAD_ROOT="$HOME/notes"
-scratchpad list
+export NODEPAD_ROOT="$HOME/notes"
+nodepad list
 ```
 
-Continue with [Using Scratchpad](usage.md) or [Configuration](configuration.md).
+Continue with [Using NodePad](usage.md) or [Configuration](configuration.md).

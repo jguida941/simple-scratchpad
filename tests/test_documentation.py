@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from simple_scratchpad import cli
-from simple_scratchpad import canary
+from nodepad import cli
+from nodepad import canary
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -41,9 +41,9 @@ def test_parser_has_recursive_reachable_inventory():
 def documented_commands() -> set[str]:
     text = "\n".join(path.read_text(encoding="utf-8") for path in (README, CLI_REFERENCE))
     return {
-        line.removeprefix("scratchpad ")
+        line.removeprefix("nodepad ")
         for line in text.splitlines()
-        if re.fullmatch(r"scratchpad(?:[ \t]+[a-z]+)+", line)
+        if re.fullmatch(r"nodepad(?:[ \t]+[a-z]+)+", line)
     }
 
 
@@ -104,10 +104,10 @@ def test_public_document_links_and_images_are_relative_existing_and_have_alt_tex
 
 def test_handwritten_docs_and_images_are_outside_generated_index():
     text = README.read_text(encoding="utf-8")
-    start, end = text.index("<!-- SCRATCHPAD_INDEX_START -->"), text.index("<!-- SCRATCHPAD_INDEX_END -->")
+    start, end = text.index("<!-- NODEPAD_INDEX_START -->"), text.index("<!-- NODEPAD_INDEX_END -->")
     generated = text[start:end]
     assert "docs/images" not in generated
-    assert "scratchpad " not in generated
+    assert "nodepad " not in generated
 
 
 def test_ci_declared_gates_bootstrap_their_tools():
@@ -175,7 +175,7 @@ def test_hosted_ci_is_explicit_and_preserves_release_admission():
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     triggers = workflow.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
     assert triggers.strip() == "workflow_dispatch:"
-    assert "group: scratchpad-release-qualification" in workflow
+    assert "group: nodepad-release-qualification" in workflow
     assert "cancel-in-progress: false" in workflow
     candidate = workflow.split("  candidate:\n", 1)[1].split("  core-cli:\n", 1)[0]
     for contract in (

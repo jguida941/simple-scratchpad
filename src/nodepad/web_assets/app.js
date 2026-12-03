@@ -736,7 +736,7 @@ class WorkbenchController {
                     directory: value('directory'),
                     base_branch: value('base_branch') || null,
                     catalog_path: value('catalog_path') || null,
-                    catalog_marker: value('catalog_marker') || 'scratchpad',
+                    catalog_marker: value('catalog_marker') || 'nodepad',
                     catalog_create:
                         Boolean(value('catalog_path')) && value('catalog_create') === 'yes',
                     catalog_format: value('catalog_format'),
@@ -1100,7 +1100,7 @@ class WorkbenchController {
     }
 }
 
-const token = document.querySelector('meta[name="scratchpad-token"]').content;
+const token = document.querySelector('meta[name="nodepad-token"]').content;
 const controller = new WorkbenchController(
     new ApiClient(token),
     new WorkspaceState(),

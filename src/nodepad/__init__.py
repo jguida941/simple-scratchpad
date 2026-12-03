@@ -1,12 +1,12 @@
-"""Simple Scratchpad: portable notes, tasks, snippets, and research."""
+"""NodePad: portable notes, tasks, snippets, and research."""
 
-from .application import ContentConflict, ScratchpadApplication
+from .application import ContentConflict, NodePadApplication
 
 from .core import (
     CreateNoteRequest,
     Diagnostic,
     NoteRecord,
-    ScratchpadRepository,
+    NodePadRepository,
     SearchHit,
     TrashEntry,
 )
@@ -30,8 +30,8 @@ __all__ = [
     "NoteRecord",
     "Projection",
     "PromotionPlan",
-    "ScratchpadApplication",
-    "ScratchpadRepository",
+    "NodePadApplication",
+    "NodePadRepository",
     "SearchHit",
     "TrashEntry",
 ]

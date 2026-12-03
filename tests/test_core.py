@@ -5,21 +5,21 @@ from pathlib import Path
 
 import pytest
 
-import simple_scratchpad.core as core
-from simple_scratchpad import CreateNoteRequest, ScratchpadRepository
-from simple_scratchpad.core import INDEX_END, INDEX_START, ProjectionUpdateError, readme_outside_index
-from simple_scratchpad.models import ArtifactKind, Projection
+import nodepad.core as core
+from nodepad import CreateNoteRequest, NodePadRepository
+from nodepad.core import INDEX_END, INDEX_START, ProjectionUpdateError, readme_outside_index
+from nodepad.models import ArtifactKind, Projection
 
 
 @pytest.fixture
-def repo(tmp_path: Path) -> ScratchpadRepository:
-    repository = ScratchpadRepository(tmp_path)
-    repository.initialize("Test Scratchpad")
+def repo(tmp_path: Path) -> NodePadRepository:
+    repository = NodePadRepository(tmp_path)
+    repository.initialize("Test NodePad")
     return repository
 
 
 def test_reserved_project_documents_are_not_notes_and_regular_markdown_is_discovered(
-    repo: ScratchpadRepository,
+    repo: NodePadRepository,
 ):
     (repo.root / "AGENTS.md").write_text("# Reserved instructions\n", encoding="utf-8")
     (repo.root / "security.md").write_text("# Security policy\n", encoding="utf-8")
@@ -32,25 +32,25 @@ def test_reserved_project_documents_are_not_notes_and_regular_markdown_is_discov
     assert paths == ["ideas/valid.md", "loose-note.md"]
 
 
-@pytest.mark.parametrize("reserved", ["docs", "Docs", "src", ".scratchpad", "scripts", "tests"])
-def test_reserved_destination_is_rejected(repo: ScratchpadRepository, reserved: str):
+@pytest.mark.parametrize("reserved", ["docs", "Docs", "src", ".nodepad", "scripts", "tests"])
+def test_reserved_destination_is_rejected(repo: NodePadRepository, reserved: str):
     with pytest.raises(ValueError, match="reserved|hidden"):
         repo.create(CreateNoteRequest(reserved, "Nope"))
 
 
 @pytest.mark.parametrize("bad", ["../escape.md", "/absolute.md", ".hidden/note.md", "README.md"])
-def test_managed_path_cannot_escape_or_claim_control_paths(repo: ScratchpadRepository, bad: str):
+def test_managed_path_cannot_escape_or_claim_control_paths(repo: NodePadRepository, bad: str):
     with pytest.raises(ValueError):
         repo.validate_path(bad, require_markdown=True)
 
 
-def test_unicode_title_gets_a_usable_stable_path(repo: ScratchpadRepository):
+def test_unicode_title_gets_a_usable_stable_path(repo: NodePadRepository):
     note = repo.create(CreateNoteRequest("ideas", "🧪✨", "Unicode body"))
     assert note.path.name.startswith("note-")
     assert (repo.root / note.path).is_file()
 
 
-def test_create_search_move_trash_restore_lifecycle_preserves_readme_ownership(repo: ScratchpadRepository):
+def test_create_search_move_trash_restore_lifecycle_preserves_readme_ownership(repo: NodePadRepository):
     readme = repo.readme.read_text(encoding="utf-8")
     repo.readme.write_text("HANDWRITTEN PREFIX\n" + readme + "HANDWRITTEN SUFFIX\n", encoding="utf-8")
     outside = readme_outside_index(repo.readme.read_text(encoding="utf-8"))
@@ -75,7 +75,7 @@ def test_create_search_move_trash_restore_lifecycle_preserves_readme_ownership(r
     assert not [item for item in repo.doctor() if item.level == "error"]
 
 
-def test_trash_backup_is_verified_before_live_note_removal(repo: ScratchpadRepository, monkeypatch):
+def test_trash_backup_is_verified_before_live_note_removal(repo: NodePadRepository, monkeypatch):
     note = repo.create(CreateNoteRequest("ideas", "Still Live", "precious"))
     real = core.atomic_write_bytes
 
@@ -90,7 +90,7 @@ def test_trash_backup_is_verified_before_live_note_removal(repo: ScratchpadRepos
     assert (repo.root / note.path).read_text(encoding="utf-8").endswith("precious\n")
 
 
-def test_restore_never_overwrites_existing_target(repo: ScratchpadRepository):
+def test_restore_never_overwrites_existing_target(repo: NodePadRepository):
     note = repo.create(CreateNoteRequest("ideas", "Conflict", "trash copy"))
     entry = repo.trash_put(note.path)
     target = repo.root / note.path
@@ -102,7 +102,7 @@ def test_restore_never_overwrites_existing_target(repo: ScratchpadRepository):
     assert (repo.trash_root / entry.id / "note.md").is_file()
 
 
-def test_interrupted_restore_is_diagnosed_and_retains_both_copies(repo: ScratchpadRepository, monkeypatch):
+def test_interrupted_restore_is_diagnosed_and_retains_both_copies(repo: NodePadRepository, monkeypatch):
     note = repo.create(CreateNoteRequest("ideas", "Recover Me", "safe"))
     entry = repo.trash_put(note.path)
 
@@ -112,13 +112,13 @@ def test_interrupted_restore_is_diagnosed_and_retains_both_copies(repo: Scratchp
     monkeypatch.setattr(repo, "reindex", fail_index)
     with pytest.raises(ProjectionUpdateError):
         repo.trash_restore(entry.id)
-    fresh = ScratchpadRepository(repo.root)
+    fresh = NodePadRepository(repo.root)
     assert (fresh.root / note.path).is_file()
     assert (fresh.trash_root / entry.id / "note.md").is_file()
     assert any("Incomplete recovery" in item.message for item in fresh.doctor())
 
 
-def test_update_projection_failure_retains_edited_markdown(repo: ScratchpadRepository, monkeypatch):
+def test_update_projection_failure_retains_edited_markdown(repo: NodePadRepository, monkeypatch):
     note = repo.create(CreateNoteRequest("ideas", "Editable", "before"))
 
     def fail_index(*, check: bool = False):
@@ -131,7 +131,7 @@ def test_update_projection_failure_retains_edited_markdown(repo: ScratchpadRepos
     assert (repo.root / note.path).read_text(encoding="utf-8") == replacement
 
 
-def test_doctor_detects_corrupt_manifest_missing_payload_and_checksum(repo: ScratchpadRepository):
+def test_doctor_detects_corrupt_manifest_missing_payload_and_checksum(repo: NodePadRepository):
     note = repo.create(CreateNoteRequest("research", "Checksums", "body"))
     entry = repo.trash_put(note.path)
     payload = repo.trash_root / entry.id / "note.md"
@@ -143,7 +143,7 @@ def test_doctor_detects_corrupt_manifest_missing_payload_and_checksum(repo: Scra
     assert any("corrupt manifest" in item.message for item in repo.doctor())
 
 
-def test_trash_manifest_is_versioned_complete_and_utc(repo: ScratchpadRepository):
+def test_trash_manifest_is_versioned_complete_and_utc(repo: NodePadRepository):
     note = repo.create(CreateNoteRequest("ideas", "Manifest", "abc"))
     entry = repo.trash_put(note.path)
     manifest = json.loads((repo.trash_root / entry.id / "manifest.json").read_text(encoding="utf-8"))
@@ -155,7 +155,7 @@ def test_trash_manifest_is_versioned_complete_and_utc(repo: ScratchpadRepository
     assert manifest["payload_name"] == "note.md"
 
 
-def test_empty_trash_validates_every_payload_before_removing_any(repo: ScratchpadRepository):
+def test_empty_trash_validates_every_payload_before_removing_any(repo: NodePadRepository):
     first = repo.create(CreateNoteRequest("ideas", "First", "one"))
     second = repo.create(CreateNoteRequest("ideas", "Second", "two"))
     a = repo.trash_put(first.path)
@@ -167,7 +167,7 @@ def test_empty_trash_validates_every_payload_before_removing_any(repo: Scratchpa
     assert (repo.trash_root / b.id).is_dir()
 
 
-def test_reindex_check_is_read_only_and_reports_stale(repo: ScratchpadRepository):
+def test_reindex_check_is_read_only_and_reports_stale(repo: NodePadRepository):
     (repo.root / "ideas").mkdir()
     (repo.root / "ideas" / "manual.md").write_text("# Manual\n", encoding="utf-8")
     before = repo.readme.read_bytes()
@@ -178,9 +178,9 @@ def test_reindex_check_is_read_only_and_reports_stale(repo: ScratchpadRepository
 
 
 def test_fresh_empty_workspace_is_immediately_current(tmp_path: Path):
-    repository = ScratchpadRepository(tmp_path)
+    repository = NodePadRepository(tmp_path)
 
-    assert repository.initialize("Empty Scratchpad") is True
+    assert repository.initialize("Empty NodePad") is True
     initialized = repository.readme.read_bytes()
 
     assert repository.reindex(check=True) is False
@@ -192,7 +192,7 @@ def test_fresh_empty_workspace_is_immediately_current(tmp_path: Path):
 def test_initialize_seeds_catalog_through_projection_renderer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    repository = ScratchpadRepository(tmp_path)
+    repository = NodePadRepository(tmp_path)
     calls: list[tuple[Projection, tuple[object, ...]]] = []
 
     def render(spec: Projection, items) -> str:
@@ -201,7 +201,7 @@ def test_initialize_seeds_catalog_through_projection_renderer(
 
     monkeypatch.setattr(repository.projection_manager, "render", render)
 
-    assert repository.initialize("Empty Scratchpad") is True
+    assert repository.initialize("Empty NodePad") is True
     assert calls == [(Projection("legacy-readme", Path("README.md")), ())]
     assert "_Renderer-owned empty state._" in repository.readme.read_text(encoding="utf-8")
 
@@ -210,9 +210,9 @@ def test_workspace_with_existing_note_is_current_immediately_after_initialize(tm
     note = tmp_path / "ideas" / "existing.md"
     note.parent.mkdir()
     note.write_text("# Existing Note\n\nKept.\n", encoding="utf-8")
-    repository = ScratchpadRepository(tmp_path)
+    repository = NodePadRepository(tmp_path)
 
-    assert repository.initialize("Imported Scratchpad") is True
+    assert repository.initialize("Imported NodePad") is True
 
     assert "[Existing Note](ideas/existing.md)" in repository.readme.read_text(encoding="utf-8")
     assert repository.reindex(check=True) is False
@@ -220,7 +220,7 @@ def test_workspace_with_existing_note_is_current_immediately_after_initialize(tm
 
 
 def test_empty_projection_message_distinguishes_unfiltered_and_filtered_catalogs(tmp_path: Path):
-    manager = ScratchpadRepository(tmp_path).projection_manager
+    manager = NodePadRepository(tmp_path).projection_manager
 
     assert manager.render(Projection("all-notes", Path("INDEX.md")), ()) == "_No notes captured yet._"
     assert (
@@ -236,20 +236,20 @@ def test_already_current_legacy_readme_is_not_rewritten(tmp_path: Path):
     readme = tmp_path / "README.md"
     original = (
         b"# Existing project\n\nOwner bytes.  \n\n"
-        b"<!-- SCRATCHPAD_INDEX_START -->\n\n"
+        b"<!-- NODEPAD_INDEX_START -->\n\n"
         b"_No notes captured yet._\n\n"
-        b"<!-- SCRATCHPAD_INDEX_END -->\n"
+        b"<!-- NODEPAD_INDEX_END -->\n"
     )
     readme.write_bytes(original)
 
-    repository = ScratchpadRepository(tmp_path)
+    repository = NodePadRepository(tmp_path)
 
     assert repository.initialize() is False
     assert readme.read_bytes() == original
     assert not [item for item in repository.doctor() if item.level == "error"]
 
 
-def test_marker_validation_and_outside_bytes(repo: ScratchpadRepository):
+def test_marker_validation_and_outside_bytes(repo: NodePadRepository):
     malformed = f"before{INDEX_END}middle{INDEX_START}after"
     repo.readme.write_text(malformed, encoding="utf-8")
     with pytest.raises(ValueError, match="before"):
@@ -260,7 +260,7 @@ def test_first_marker_insertion_preserves_conventional_readme_control(tmp_path: 
     original = "# Existing owner prose\n"
     readme = tmp_path / "README.md"
     readme.write_text(original, encoding="utf-8", newline="")
-    ScratchpadRepository(tmp_path).initialize()
+    NodePadRepository(tmp_path).initialize()
     assert readme.read_text(encoding="utf-8").startswith(original)
 
 
@@ -269,7 +269,7 @@ def test_first_marker_insertion_preserves_all_trailing_owner_bytes(tmp_path: Pat
     original = "# Existing owner prose  \n\n\n"
     readme = tmp_path / "README.md"
     readme.write_text(original, encoding="utf-8", newline="")
-    ScratchpadRepository(tmp_path).initialize()
+    NodePadRepository(tmp_path).initialize()
     updated = readme.read_text(encoding="utf-8")
     assert updated.startswith(original)
     assert INDEX_START in updated[len(original) :]
@@ -291,7 +291,7 @@ def test_projection_refresh_preserves_crlf_owner_bytes_when_body_changes(tmp_pat
     note.parent.mkdir()
     note.write_text("# Existing Note\n", encoding="utf-8")
 
-    ScratchpadRepository(tmp_path).reindex()
+    NodePadRepository(tmp_path).reindex()
 
     updated = readme.read_bytes()
     assert updated[: updated.index(start)] == original[: original.index(start)]
@@ -300,7 +300,7 @@ def test_projection_refresh_preserves_crlf_owner_bytes_when_body_changes(tmp_pat
 
 
 @pytest.mark.skipif(not hasattr(Path, "symlink_to"), reason="symlinks unavailable")
-def test_symlink_backed_notes_are_not_managed(repo: ScratchpadRepository, tmp_path: Path):
+def test_symlink_backed_notes_are_not_managed(repo: NodePadRepository, tmp_path: Path):
     outside = tmp_path.parent / f"{tmp_path.name}-outside"
     outside.mkdir()
     (outside / "note.md").write_text("# Outside\n", encoding="utf-8")

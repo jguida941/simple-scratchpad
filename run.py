@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bootstrap Simple Scratchpad into a local virtual environment and run it."""
+"""Bootstrap NodePad into a local virtual environment and run it."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 
 ROOT = Path(__file__).resolve().parent
 VENV = ROOT / ".venv"
-FINGERPRINT = VENV / ".scratchpad-fingerprint.json"
+FINGERPRINT = VENV / ".nodepad-fingerprint.json"
 EXTRAS = ("gui", "gui-test", "web", "test")
 QUARANTINE_NAME = re.compile(r"\.venv\.quarantine-\d{8}T\d{6}Z(?:-\d+)?")
 
@@ -30,6 +30,7 @@ def venv_python() -> Path:
 def desired_fingerprint(extras: tuple[str, ...]) -> dict[str, object]:
     return {
         "schema": 2,
+        "distribution": "nodepad",
         "project_root": str(ROOT.resolve()),
         "bootstrap_python": bootstrap_python(),
         "python": platform.python_version(),
@@ -146,7 +147,7 @@ def _pip_environment() -> dict[str, str]:
 
 
 def _write_fingerprint(value: dict[str, object]) -> None:
-    fd, name = tempfile.mkstemp(prefix=".scratchpad-fingerprint-", dir=VENV)
+    fd, name = tempfile.mkstemp(prefix=".nodepad-fingerprint-", dir=VENV)
     temporary = Path(name)
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
@@ -257,7 +258,7 @@ def environment_status(*, quarantines_only: bool = False) -> tuple[Path, ...]:
 def clean_environments(*, confirmed: bool, quarantines_only: bool = False) -> int:
     paths = environment_status(quarantines_only=quarantines_only)
     if not confirmed:
-        print("Preview only. Close Scratchpad and rerun with --yes to remove these environments.")
+        print("Preview only. Close NodePad and rerun with --yes to remove these environments.")
         return 0
     # Validate the entire selection before deleting any directory.
     for path in paths:
@@ -282,7 +283,7 @@ def usage() -> None:
         "Usage:\n"
         "  python run.py [gui] [--root DIR]\n"
         "  python run.py web [--root DIR] [--port PORT]\n"
-        "  python run.py cli [scratchpad arguments]\n"
+        "  python run.py cli [nodepad arguments]\n"
         "  python run.py install [--cli-only | --gui-only | --web-only]\n"
         "  python run.py test [pytest arguments]\n"
         "  python run.py canary [--output DIR]\n"
@@ -339,7 +340,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if command == "cli":
         python = ensure_environment((), refresh=refresh)
-        return subprocess.run([str(python), "-m", "simple_scratchpad.cli", *args], cwd=ROOT, check=False).returncode
+        return subprocess.run([str(python), "-m", "nodepad.cli", *args], cwd=ROOT, check=False).returncode
     if command == "test":
         python = ensure_environment(("gui", "gui-test", "web", "test"), refresh=refresh)
         environment = os.environ.copy()
@@ -350,18 +351,18 @@ def main(argv: list[str] | None = None) -> int:
         environment = os.environ.copy()
         environment.setdefault("QT_QPA_PLATFORM", "offscreen")
         return subprocess.run(
-            [str(python), "-m", "simple_scratchpad.canary", *args],
+            [str(python), "-m", "nodepad.canary", *args],
             cwd=ROOT, env=environment, check=False,
         ).returncode
     if command == "web":
         python = ensure_environment(("web",), refresh=refresh)
         return subprocess.run(
-            [str(python), "-m", "simple_scratchpad.web", *args],
+            [str(python), "-m", "nodepad.web", *args],
             cwd=ROOT,
             check=False,
         ).returncode
     python = ensure_environment(("gui",), refresh=refresh)
-    return subprocess.run([str(python), "-m", "simple_scratchpad.gui", *args], cwd=ROOT, check=False).returncode
+    return subprocess.run([str(python), "-m", "nodepad.gui", *args], cwd=ROOT, check=False).returncode
 
 
 if __name__ == "__main__":

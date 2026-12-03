@@ -19,9 +19,9 @@ from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
 import uvicorn
 
-from simple_scratchpad.application import ScratchpadApplication
-from simple_scratchpad.models import ArtifactDraft, ArtifactKind, GitHubDestination
-from simple_scratchpad.web import create_web_app
+from nodepad.application import NodePadApplication
+from nodepad.models import ArtifactDraft, ArtifactKind, GitHubDestination
+from nodepad.web import create_web_app
 
 
 def chromium_path() -> str:
@@ -84,14 +84,14 @@ def verify_publication_layout(page, application, note, output: Path) -> None:
     branch = "release/" + "long-branch-" * 8 + "fixture"
     application.config.add_destination(GitHubDestination(
         destination_name, repository, "docs/notes", branch,
-        catalog_path="README.md", catalog_marker="scratchpad",
+        catalog_path="README.md", catalog_marker="nodepad",
         catalog_preserve_categories=True,
     ))
     identity = "20261203T142250Z-5cc24f2ab0"
     prepared_id = "20261203T142251Z-5cc24f2ab1"
     pending = {
         "id": identity, "destination": destination_name, "repository": repository,
-        "state": "pushed", "base_branch": branch, "branch": "scratchpad/" + identity,
+        "state": "pushed", "base_branch": branch, "branch": "nodepad/" + identity,
         "commit": "316ac832903d86c0b6cb7663a2ca497734167c16",
         "recoverable": True, "url": None,
         "directory": "docs/notes", "catalog_path": "README.md",
@@ -220,10 +220,10 @@ def verify_publication_layout(page, application, note, output: Path) -> None:
 
 
 def run(browser_path: str, output: Path) -> None:
-    with tempfile.TemporaryDirectory(prefix="scratchpad-browser-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="nodepad-browser-") as temporary:
         root = Path(temporary) / ("long-workspace-name-" * 5)
         root.mkdir()
-        application = ScratchpadApplication(root)
+        application = NodePadApplication(root)
         application.initialize("Browser verification", preset="personal")
         note = application.create(ArtifactDraft("ideas", "Browser note", "Editable content"))
         application.create(ArtifactDraft("tasks", "Browser task", "Task", kind=ArtifactKind.TASK))

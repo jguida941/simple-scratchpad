@@ -8,7 +8,7 @@ import sys
 
 import pytest
 
-from simple_scratchpad.external_process import (
+from nodepad.external_process import (
     ExternalProcessError,
     prepare_external_command,
     resolve_program,

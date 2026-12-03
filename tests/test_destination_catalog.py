@@ -9,13 +9,13 @@ import subprocess
 import pytest
 
 from promotion_support import LocalGitHub
-from simple_scratchpad.application import ScratchpadApplication
-from simple_scratchpad.models import ArtifactDraft, GitHubDestination
-from simple_scratchpad.promotion import PromotionError, PromotionService
+from nodepad.application import NodePadApplication
+from nodepad.models import ArtifactDraft, GitHubDestination
+from nodepad.promotion import PromotionError, PromotionService
 
 
-START = b"<!-- SCRATCHPAD_PROJECTION_START:notes -->"
-END = b"<!-- SCRATCHPAD_PROJECTION_END:notes -->"
+START = b"<!-- NODEPAD_PROJECTION_START:notes -->"
+END = b"<!-- NODEPAD_PROJECTION_END:notes -->"
 OWNER_BEFORE = b"# Project\r\nOwner intro  \r\n\r\n"
 OWNER_AFTER = b"\r\n\r\nOwner footer  \r\n"
 README = OWNER_BEFORE + START + b"\r\n\r\nOld links\r\n\r\n" + END + OWNER_AFTER
@@ -33,9 +33,9 @@ def seed_catalog(remote: LocalGitHub, *, readme: bytes = README) -> None:
     remote.git("checkout", "main")
 
 
-def create_workspace(root: Path) -> ScratchpadApplication:
+def create_workspace(root: Path) -> NodePadApplication:
     root.mkdir()
-    application = ScratchpadApplication(root)
+    application = NodePadApplication(root)
     application.initialize("Central hub", preset="personal")
     return application
 
@@ -127,7 +127,7 @@ def test_missing_markers_need_explicit_creation_permission(tmp_path: Path) -> No
     application.config.remove_destination("work")
     application.config.add_destination(replace(destination, catalog_create=True))
     allowed = service.prepare([artifact.path], "work")
-    assert "SCRATCHPAD_PROJECTION_START:notes" in service.preview(allowed.id)
+    assert "NODEPAD_PROJECTION_START:notes" in service.preview(allowed.id)
 
 
 def test_malformed_marker_refuses_even_with_creation_permission(tmp_path: Path) -> None:
@@ -160,7 +160,7 @@ def test_changed_branch_and_staged_tree_refuse_before_publication(tmp_path: Path
 
 def test_disabled_catalog_leaves_readme_alone(tmp_path: Path) -> None:
     remote, _, service, artifact = setup(
-        tmp_path, catalog_path=None, catalog_marker="scratchpad"
+        tmp_path, catalog_path=None, catalog_marker="nodepad"
     )
     plan = service.prepare([artifact.path], "work")
     assert "README.md" not in service.preview(plan.id)

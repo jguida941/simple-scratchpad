@@ -1,11 +1,11 @@
 {
-    "name": "simple-scratchpad-web-source",
+    "name": "nodepad-web-source",
     "private": true,
     "type": "module",
-    "description": "Development-only formatting and linting for maintained Scratchpad web assets",
+    "description": "Development-only formatting and linting for maintained NodePad web assets",
     "scripts": {
-        "format:web": "prettier --write src/simple_scratchpad/web_assets",
-        "check:web": "prettier --check src/simple_scratchpad/web_assets && eslint src/simple_scratchpad/web_assets/*.js"
+        "format:web": "prettier --write src/nodepad/web_assets",
+        "check:web": "prettier --check src/nodepad/web_assets && eslint src/nodepad/web_assets/*.js"
     },
     "devDependencies": {
         "@eslint/js": "^9.0.0",

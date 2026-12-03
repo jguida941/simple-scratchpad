@@ -1,4 +1,4 @@
-"""Command-line adapter for the shared Simple Scratchpad application.
+"""Command-line adapter for the shared NodePad application.
 
 Public command families are derived recursively from :func:`build_parser` by
 the documentation tests.  Keep storage, validation, indexing, trash, and
@@ -17,7 +17,7 @@ import tempfile
 from typing import Any
 
 from . import __version__
-from .application import ScratchpadApplication
+from .application import NodePadApplication
 from .configuration import ConfigurationError
 from .core import ProjectionUpdateError
 from .external_process import run_external
@@ -89,8 +89,8 @@ def _external_edit(initial: str, suffix: str) -> str:
     command = shlex.split(configured) if configured else (["notepad"] if os.name == "nt" else ["vi"])
     if not command:
         raise ValueError("VISUAL or EDITOR does not name an editor")
-    with tempfile.TemporaryDirectory(prefix="scratchpad-edit-") as raw:
-        temporary = Path(raw) / f"scratchpad{suffix}"
+    with tempfile.TemporaryDirectory(prefix="nodepad-edit-") as raw:
+        temporary = Path(raw) / f"nodepad{suffix}"
         temporary.write_text(initial, encoding="utf-8", newline="")
         result = run_external([*command, str(temporary)], check=False)
         if result.returncode != 0:
@@ -119,7 +119,7 @@ def _fields_from_args(args: argparse.Namespace, kind: ArtifactKind) -> dict[str,
     return {}
 
 
-def _cmd_init(application: ScratchpadApplication, args: argparse.Namespace) -> int:
+def _cmd_init(application: NodePadApplication, args: argparse.Namespace) -> int:
     if args.preset:
         changed = application.initialize(args.title, preset=args.preset)
         print("Initialized workspace configuration and catalogs." if changed else "Workspace is already initialized.")
@@ -135,7 +135,7 @@ def _cmd_init(application: ScratchpadApplication, args: argparse.Namespace) -> i
     return 0
 
 
-def _cmd_add(application: ScratchpadApplication, args: argparse.Namespace) -> int:
+def _cmd_add(application: NodePadApplication, args: argparse.Namespace) -> int:
     interactive = args.category is None and args.title is None and not args.stdin and not args.paste and not args.body_file
     category = args.category or _choose_category()
     course = args.course
@@ -164,7 +164,7 @@ def _cmd_add(application: ScratchpadApplication, args: argparse.Namespace) -> in
     return 0
 
 
-def _cmd_show(application: ScratchpadApplication, args: argparse.Namespace) -> int:
+def _cmd_show(application: NodePadApplication, args: argparse.Namespace) -> int:
     artifact = application.artifact(args.path)
     if args.json:
         print(
@@ -191,7 +191,7 @@ def _cmd_show(application: ScratchpadApplication, args: argparse.Namespace) -> i
     return 0
 
 
-def _cmd_reindex(application: ScratchpadApplication, args: argparse.Namespace) -> int:
+def _cmd_reindex(application: NodePadApplication, args: argparse.Namespace) -> int:
     changed = application.reindex(check=args.check)
     if args.check:
         print("Catalog projections are stale." if changed else "Catalog projections are current.")
@@ -209,7 +209,7 @@ def _artifact_filters(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
-def _cmd_list(application: ScratchpadApplication, args: argparse.Namespace) -> int:
+def _cmd_list(application: NodePadApplication, args: argparse.Namespace) -> int:
     artifacts = application.artifacts(**_artifact_filters(args))
     if not artifacts:
         print("No matching notes.")
@@ -222,7 +222,7 @@ def _cmd_list(application: ScratchpadApplication, args: argparse.Namespace) -> i
     return 0
 
 
-def _cmd_search(application: ScratchpadApplication, args: argparse.Namespace) -> int:
+def _cmd_search(application: NodePadApplication, args: argparse.Namespace) -> int:
     filters = _artifact_filters(args)
     if not any(value for value in filters.values()):
         hits = application.repository.search(args.query)
@@ -242,7 +242,7 @@ def _cmd_search(application: ScratchpadApplication, args: argparse.Namespace) ->
     return 0
 
 
-def _cmd_move(application: ScratchpadApplication, args: argparse.Namespace) -> int:
+def _cmd_move(application: NodePadApplication, args: argparse.Namespace) -> int:
     source = args.source or _nonempty("Source artifact path: ")
     target = args.target or _nonempty("Target folder or file path: ")
     moved = application.move(source, target)
@@ -250,7 +250,7 @@ def _cmd_move(application: ScratchpadApplication, args: argparse.Namespace) -> i
     return 0
 
 
-def _cmd_edit(application: ScratchpadApplication, args: argparse.Namespace) -> int:
+def _cmd_edit(application: NodePadApplication, args: argparse.Namespace) -> int:
     artifact = application.artifact(args.path)
     content_requested = args.stdin or args.body_file or not any(
         value is not None for value in (args.title, args.kind, args.status, args.tags)
@@ -284,14 +284,14 @@ def _cmd_edit(application: ScratchpadApplication, args: argparse.Namespace) -> i
     return 0
 
 
-def _cmd_attach(application: ScratchpadApplication, args: argparse.Namespace) -> int:
+def _cmd_attach(application: NodePadApplication, args: argparse.Namespace) -> int:
     updated = application.attach(args.path, args.source, copy=not args.link)
     attachment = updated.fields["attachments"][-1]
     print(f"Attached {attachment['name']} to {updated.path.as_posix()} ({attachment['path']})")
     return 0
 
 
-def _cmd_doctor(application: ScratchpadApplication, _args: argparse.Namespace) -> int:
+def _cmd_doctor(application: NodePadApplication, _args: argparse.Namespace) -> int:
     diagnostics = application.diagnostics()
     for item in diagnostics:
         print(f"{item.level.upper()}: {item.message}")
@@ -301,14 +301,14 @@ def _cmd_doctor(application: ScratchpadApplication, _args: argparse.Namespace) -
     return 0
 
 
-def _cmd_trash_put(application: ScratchpadApplication, args: argparse.Namespace) -> int:
+def _cmd_trash_put(application: NodePadApplication, args: argparse.Namespace) -> int:
     source = args.source or _nonempty("Artifact path to trash: ")
     entry = application.trash_put(source)
     print(f"Trashed {entry.original_path.as_posix()} as {entry.id}")
     return 0
 
 
-def _cmd_trash_list(application: ScratchpadApplication, _args: argparse.Namespace) -> int:
+def _cmd_trash_list(application: NodePadApplication, _args: argparse.Namespace) -> int:
     entries = application.trash_entries()
     if not entries:
         print("Trash is empty.")
@@ -317,13 +317,13 @@ def _cmd_trash_list(application: ScratchpadApplication, _args: argparse.Namespac
     return 0
 
 
-def _cmd_trash_restore(application: ScratchpadApplication, args: argparse.Namespace) -> int:
+def _cmd_trash_restore(application: NodePadApplication, args: argparse.Namespace) -> int:
     restored = application.trash_restore(args.id, args.target)
     print(f"Restored {args.id} -> {restored.path.as_posix()}")
     return 0
 
 
-def _cmd_trash_empty(application: ScratchpadApplication, args: argparse.Namespace) -> int:
+def _cmd_trash_empty(application: NodePadApplication, args: argparse.Namespace) -> int:
     if not args.yes:
         if not sys.stdin.isatty():
             raise ValueError("trash empty requires interactive confirmation or --yes")
@@ -339,54 +339,54 @@ def _cmd_trash_empty(application: ScratchpadApplication, args: argparse.Namespac
     return 0
 
 
-def _cmd_config_init(application: ScratchpadApplication, args: argparse.Namespace) -> int:
+def _cmd_config_init(application: NodePadApplication, args: argparse.Namespace) -> int:
     changed = application.config.initialize(args.preset)
     application.reindex()
-    print("Created scratchpad.toml." if changed else "scratchpad.toml is already valid.")
+    print("Created nodepad.toml." if changed else "nodepad.toml is already valid.")
     return 0
 
 
-def _cmd_config_show(application: ScratchpadApplication, _args: argparse.Namespace) -> int:
+def _cmd_config_show(application: NodePadApplication, _args: argparse.Namespace) -> int:
     sys.stdout.write(application.config.raw())
     return 0
 
 
-def _cmd_config_get(application: ScratchpadApplication, args: argparse.Namespace) -> int:
+def _cmd_config_get(application: NodePadApplication, args: argparse.Namespace) -> int:
     print(dump_value(application.config.get(args.key)))
     return 0
 
 
-def _cmd_config_set(application: ScratchpadApplication, args: argparse.Namespace) -> int:
+def _cmd_config_set(application: NodePadApplication, args: argparse.Namespace) -> int:
     application.config.set(args.key, args.value)
     application.reindex()
     print(f"Updated {args.key}.")
     return 0
 
 
-def _cmd_config_unset(application: ScratchpadApplication, args: argparse.Namespace) -> int:
+def _cmd_config_unset(application: NodePadApplication, args: argparse.Namespace) -> int:
     application.config.unset(args.key)
     application.reindex()
     print(f"Removed {args.key}.")
     return 0
 
 
-def _cmd_config_edit(application: ScratchpadApplication, _args: argparse.Namespace) -> int:
+def _cmd_config_edit(application: NodePadApplication, _args: argparse.Namespace) -> int:
     if not application.config.path.exists():
         application.config.initialize("personal")
     edited = _external_edit(application.config.raw(), ".toml")
     application.config.save_raw(edited)
     application.reindex()
-    print("Validated and updated scratchpad.toml.")
+    print("Validated and updated nodepad.toml.")
     return 0
 
 
-def _cmd_config_validate(application: ScratchpadApplication, _args: argparse.Namespace) -> int:
+def _cmd_config_validate(application: NodePadApplication, _args: argparse.Namespace) -> int:
     application.config.load()
-    print("scratchpad.toml is valid.")
+    print("nodepad.toml is valid.")
     return 0
 
 
-def _cmd_config_backup_list(application: ScratchpadApplication, _args: argparse.Namespace) -> int:
+def _cmd_config_backup_list(application: NodePadApplication, _args: argparse.Namespace) -> int:
     backups = tuple(application.config.backups())
     if not backups:
         print("No configuration backups.")
@@ -395,14 +395,14 @@ def _cmd_config_backup_list(application: ScratchpadApplication, _args: argparse.
     return 0
 
 
-def _cmd_config_backup_restore(application: ScratchpadApplication, args: argparse.Namespace) -> int:
+def _cmd_config_backup_restore(application: NodePadApplication, args: argparse.Namespace) -> int:
     application.config.restore(args.name)
     application.reindex()
     print(f"Restored {args.name}.")
     return 0
 
 
-def _cmd_destination_add(application: ScratchpadApplication, args: argparse.Namespace) -> int:
+def _cmd_destination_add(application: NodePadApplication, args: argparse.Namespace) -> int:
     destination = GitHubDestination(
         args.name, args.repository, args.directory, args.base_branch,
         catalog_path=args.catalog_path,
@@ -434,7 +434,7 @@ def _choose_github_item(label: str, items: tuple[Any, ...], render) -> Any:
 
 
 def _cmd_destination_browse(
-    application: ScratchpadApplication,
+    application: NodePadApplication,
     args: argparse.Namespace,
 ) -> int:
     """Create a destination from GitHub API choices, not remembered paths."""
@@ -482,7 +482,7 @@ def _cmd_destination_browse(
     return 0
 
 
-def _cmd_destination_list(application: ScratchpadApplication, _args: argparse.Namespace) -> int:
+def _cmd_destination_list(application: NodePadApplication, _args: argparse.Namespace) -> int:
     destinations = application.config.load().destinations
     if not destinations:
         print("No GitHub destinations.")
@@ -493,13 +493,13 @@ def _cmd_destination_list(application: ScratchpadApplication, _args: argparse.Na
     return 0
 
 
-def _cmd_destination_remove(application: ScratchpadApplication, args: argparse.Namespace) -> int:
+def _cmd_destination_remove(application: NodePadApplication, args: argparse.Namespace) -> int:
     application.config.remove_destination(args.name)
     print(f"Removed GitHub destination {args.name}.")
     return 0
 
 
-def _cmd_projection_add(application: ScratchpadApplication, args: argparse.Namespace) -> int:
+def _cmd_projection_add(application: NodePadApplication, args: argparse.Namespace) -> int:
     projection = Projection(
         args.id,
         Path(args.target),
@@ -514,7 +514,7 @@ def _cmd_projection_add(application: ScratchpadApplication, args: argparse.Names
     return 0
 
 
-def _cmd_projection_list(application: ScratchpadApplication, _args: argparse.Namespace) -> int:
+def _cmd_projection_list(application: NodePadApplication, _args: argparse.Namespace) -> int:
     projections = application.config.load().projections
     if not projections:
         print("No catalog projections.")
@@ -525,28 +525,28 @@ def _cmd_projection_list(application: ScratchpadApplication, _args: argparse.Nam
     return 0
 
 
-def _cmd_projection_remove(application: ScratchpadApplication, args: argparse.Namespace) -> int:
+def _cmd_projection_remove(application: NodePadApplication, args: argparse.Namespace) -> int:
     application.config.remove_projection(args.id)
     print(f"Removed catalog projection {args.id}; its former marker block was left untouched.")
     return 0
 
 
-def _promotion_service(application: ScratchpadApplication) -> PromotionService:
+def _promotion_service(application: NodePadApplication) -> PromotionService:
     return PromotionService(application)
 
 
-def _cmd_promote_prepare(application: ScratchpadApplication, args: argparse.Namespace) -> int:
+def _cmd_promote_prepare(application: NodePadApplication, args: argparse.Namespace) -> int:
     plan = _promotion_service(application).prepare(args.paths, args.destination, directory=args.directory)
-    print(f"Prepared {plan.id}. Run: scratchpad promote preview {plan.id}")
+    print(f"Prepared {plan.id}. Run: nodepad promote preview {plan.id}")
     return 0
 
 
-def _cmd_promote_preview(application: ScratchpadApplication, args: argparse.Namespace) -> int:
+def _cmd_promote_preview(application: NodePadApplication, args: argparse.Namespace) -> int:
     sys.stdout.write(_promotion_service(application).preview(args.id))
     return 0
 
 
-def _cmd_promote_submit(application: ScratchpadApplication, args: argparse.Namespace) -> int:
+def _cmd_promote_submit(application: NodePadApplication, args: argparse.Namespace) -> int:
     if not args.yes:
         raise ValueError("promote submit requires --yes after reviewing the exact preview")
     plan = _promotion_service(application).submit(args.id, confirmed=True)
@@ -554,7 +554,7 @@ def _cmd_promote_submit(application: ScratchpadApplication, args: argparse.Names
     return 0
 
 
-def _cmd_promote_list(application: ScratchpadApplication, _args: argparse.Namespace) -> int:
+def _cmd_promote_list(application: NodePadApplication, _args: argparse.Namespace) -> int:
     plans = _promotion_service(application).plans()
     if not plans:
         print("No promotion plans.")
@@ -576,9 +576,10 @@ def _add_filters(parser: argparse.ArgumentParser, *, category: bool = True) -> N
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
+        prog="nodepad",
         description="Capture, edit, organize, recover, and publish portable Markdown or plain-text artifacts."
     )
-    parser.add_argument("--root", help="Scratchpad root (then SCRATCHPAD_ROOT, then current directory).")
+    parser.add_argument("--root", help="NodePad root (then NODEPAD_ROOT, then current directory).")
     parser.add_argument("--version", action="version", version=__version__)
     commands = parser.add_subparsers(dest="command")
 
@@ -669,7 +670,7 @@ def build_parser() -> argparse.ArgumentParser:
     empty.add_argument("--yes", action="store_true", help="skip interactive destructive confirmation")
     empty.set_defaults(func=_cmd_trash_empty)
 
-    config = commands.add_parser("config", help="inspect and safely update scratchpad.toml")
+    config = commands.add_parser("config", help="inspect and safely update nodepad.toml")
     config_commands = config.add_subparsers(dest="config_command")
     config_init = config_commands.add_parser("init", help="create a user configuration preset")
     config_init.add_argument(
@@ -678,7 +679,7 @@ def build_parser() -> argparse.ArgumentParser:
         default="personal",
     )
     config_init.set_defaults(func=_cmd_config_init)
-    config_show = config_commands.add_parser("show", help="print scratchpad.toml")
+    config_show = config_commands.add_parser("show", help="print nodepad.toml")
     config_show.set_defaults(func=_cmd_config_show)
     config_get = config_commands.add_parser("get", help="print one dotted configuration value")
     config_get.add_argument("key")
@@ -711,7 +712,7 @@ def build_parser() -> argparse.ArgumentParser:
     destination_add.add_argument("--directory", default="")
     destination_add.add_argument("--base-branch")
     destination_add.add_argument("--catalog-path", help="optional destination README or Markdown index")
-    destination_add.add_argument("--catalog-marker", default="scratchpad", help="owned catalog marker ID")
+    destination_add.add_argument("--catalog-marker", default="nodepad", help="owned catalog marker ID")
     destination_add.add_argument("--catalog-create", action="store_true", help="allow creating the owned block")
     destination_add.add_argument("--catalog-format", choices=["both", "markdown", "text"], default="both")
     destination_add.add_argument(
@@ -737,7 +738,7 @@ def build_parser() -> argparse.ArgumentParser:
     projection_add.add_argument("id")
     projection_add.add_argument("target")
     projection_add.add_argument("--style", choices=["full", "summary"], default="full")
-    projection_add.add_argument("--title", default="Scratchpad Index")
+    projection_add.add_argument("--title", default="NodePad Index")
     projection_add.add_argument("--kind", action="append", default=[], choices=[item.value for item in ArtifactKind])
     projection_add.add_argument("--tag", action="append", default=[])
     projection_add.set_defaults(func=_cmd_projection_add)
@@ -767,7 +768,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def resolve_root(explicit: str | None, default_root: str | Path | None = None) -> Path:
-    supplied = explicit or os.environ.get("SCRATCHPAD_ROOT")
+    supplied = explicit or os.environ.get("NODEPAD_ROOT")
     if supplied:
         return Path(supplied).expanduser().resolve()
     if default_root is not None:
@@ -785,7 +786,7 @@ def main(argv: list[str] | None = None, *, default_root: str | Path | None = Non
         parser.print_help()
         return 0
     try:
-        application = ScratchpadApplication(resolve_root(args.root, default_root))
+        application = NodePadApplication(resolve_root(args.root, default_root))
         return int(args.func(application, args))
     except ProjectionUpdateError as exc:
         print(
@@ -794,7 +795,7 @@ def main(argv: list[str] | None = None, *, default_root: str | Path | None = Non
             file=sys.stderr,
         )
         print(f"Cause: {exc.cause}", file=sys.stderr)
-        print("The source file remains canonical. Repair the target, then run: scratchpad reindex", file=sys.stderr)
+        print("The source file remains canonical. Repair the target, then run: nodepad reindex", file=sys.stderr)
         return 2
     except (
         FileNotFoundError,

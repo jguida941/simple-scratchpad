@@ -1,8 +1,8 @@
-"""Small TOML codec for Scratchpad's deliberately narrow configuration schema.
+"""Small TOML codec for NodePad's deliberately narrow configuration schema.
 
 Python 3.11+ supplies the reader through :mod:`tomllib`.  The compatibility
 reader keeps the dependency-free Python 3.10 wheel usable and supports the
-TOML shapes Scratchpad emits: tables, arrays of tables, strings, numbers,
+TOML shapes NodePad emits: tables, arrays of tables, strings, numbers,
 booleans, arrays, and inline tables.  This is not presented as a general TOML
 implementation; unsupported syntax fails closed with a useful error.
 """

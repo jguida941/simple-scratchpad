@@ -1,4 +1,4 @@
-"""Tokenized visual system for the optional Simple Scratchpad desktop app.
+"""Tokenized visual system for the optional NodePad desktop app.
 
 This is the sole desktop color-literal and stylesheet owner.  Widgets expose
 named object roles and dynamic state; they do not carry private palettes.

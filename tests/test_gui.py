@@ -11,26 +11,26 @@ pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from simple_scratchpad import CreateNoteRequest, ScratchpadRepository
-from simple_scratchpad.github_api import (
+from nodepad import CreateNoteRequest, NodePadRepository
+from nodepad.github_api import (
     GitHubAccount,
     GitHubDirectory,
     GitHubRepository,
 )
-from simple_scratchpad.gui import (
+from nodepad.gui import (
     CaptureDialog,
     MainWindow,
     SettingsDialog,
     prepare_gui_repository,
     resolve_gui_root,
 )
-from simple_scratchpad.models import GitHubDestination, PromotionFile, PromotionPlan
-from simple_scratchpad.qt_github import GitHubDestinationDialog
+from nodepad.models import GitHubDestination, PromotionFile, PromotionPlan
+from nodepad.qt_github import GitHubDestinationDialog
 
 
 @pytest.mark.gui
 def test_gui_capture_search_preview_move_trash_restore_and_maintenance(qtbot, tmp_path, monkeypatch):
-    repo = ScratchpadRepository(tmp_path)
+    repo = NodePadRepository(tmp_path)
     repo.initialize("GUI")
     dialog = CaptureDialog()
     qtbot.addWidget(dialog)
@@ -76,7 +76,7 @@ def test_gui_capture_search_preview_move_trash_restore_and_maintenance(qtbot, tm
 
 @pytest.mark.gui
 def test_gui_empty_confirmation_and_external_open_calls(qtbot, tmp_path, monkeypatch):
-    repo = ScratchpadRepository(tmp_path)
+    repo = NodePadRepository(tmp_path)
     repo.initialize()
     note = repo.create(CreateNoteRequest("ideas", "Open Me"))
     window = MainWindow(repo)
@@ -103,7 +103,7 @@ def test_gui_empty_confirmation_and_external_open_calls(qtbot, tmp_path, monkeyp
 def test_github_submission_confirmation_names_the_exact_repository_folder_and_files(
     qtbot, tmp_path, monkeypatch
 ):
-    repo = ScratchpadRepository(tmp_path)
+    repo = NodePadRepository(tmp_path)
     repo.initialize("Exact GitHub confirmation")
     note = repo.create(CreateNoteRequest("ideas", "Confirm target", "Body"))
     window = MainWindow(repo)
@@ -142,7 +142,7 @@ def test_github_submission_confirmation_names_the_exact_repository_folder_and_fi
 def test_gui_prepares_the_selected_github_destination_folder(
     qtbot, tmp_path, monkeypatch
 ):
-    repo = ScratchpadRepository(tmp_path)
+    repo = NodePadRepository(tmp_path)
     repo.initialize("Selected GitHub destination")
     note = repo.create(CreateNoteRequest("ideas", "Exact UI target", "Body"))
     repo.projection_manager.config.add_destination(
@@ -170,7 +170,7 @@ def test_gui_prepares_the_selected_github_destination_folder(
 
 @pytest.mark.gui
 def test_gui_protects_unsaved_edits_when_switching_notes(qtbot, tmp_path, monkeypatch):
-    repo = ScratchpadRepository(tmp_path)
+    repo = NodePadRepository(tmp_path)
     repo.initialize()
     first = repo.create(CreateNoteRequest("ideas", "First", "original first"))
     second = repo.create(CreateNoteRequest("ideas", "Second", "original second"))
@@ -201,7 +201,7 @@ def test_gui_protects_unsaved_edits_when_switching_notes(qtbot, tmp_path, monkey
         ("no-readme", False),
     ],
 )
-def test_gui_uses_cwd_only_when_it_is_an_initialized_scratchpad(
+def test_gui_uses_cwd_only_when_it_is_an_initialized_workspace(
     qtbot, tmp_path, monkeypatch, state: str, selects_cwd: bool
 ):
     cwd = tmp_path / "cwd"
@@ -209,17 +209,17 @@ def test_gui_uses_cwd_only_when_it_is_an_initialized_scratchpad(
     cwd.mkdir()
     chooser_target.mkdir()
     if state == "initialized":
-        ScratchpadRepository(cwd).initialize()
+        NodePadRepository(cwd).initialize()
     elif state == "markerless":
         (cwd / "README.md").write_text("# Ordinary project\n", encoding="utf-8")
     elif state == "malformed":
         (cwd / "README.md").write_text(
-            "# Broken Scratchpad\n\n<!-- SCRATCHPAD_INDEX_START -->\n",
+            "# Broken NodePad\n\n<!-- NODEPAD_INDEX_START -->\n",
             encoding="utf-8",
         )
     settings = QtCore.QSettings(str(tmp_path / "settings.ini"), QtCore.QSettings.IniFormat)
     monkeypatch.chdir(cwd)
-    monkeypatch.delenv("SCRATCHPAD_ROOT", raising=False)
+    monkeypatch.delenv("NODEPAD_ROOT", raising=False)
     chooser_calls = []
 
     def choose(*_args):
@@ -243,14 +243,14 @@ def test_gui_bootstrap_preserves_an_already_current_legacy_checkout(tmp_path, mo
     readme = root / "README.md"
     original = (
         b"# Existing project\n\nOwner bytes.  \n\n"
-        b"<!-- SCRATCHPAD_INDEX_START -->\n\n"
+        b"<!-- NODEPAD_INDEX_START -->\n\n"
         b"_No notes captured yet._\n\n"
-        b"<!-- SCRATCHPAD_INDEX_END -->\n"
+        b"<!-- NODEPAD_INDEX_END -->\n"
     )
     readme.write_bytes(original)
     settings = QtCore.QSettings(str(tmp_path / "settings.ini"), QtCore.QSettings.IniFormat)
     monkeypatch.chdir(root)
-    monkeypatch.delenv("SCRATCHPAD_ROOT", raising=False)
+    monkeypatch.delenv("NODEPAD_ROOT", raising=False)
     monkeypatch.setattr(
         QtWidgets.QFileDialog,
         "getExistingDirectory",
@@ -262,7 +262,7 @@ def test_gui_bootstrap_preserves_an_already_current_legacy_checkout(tmp_path, mo
 
     assert repository.root == root.resolve()
     assert readme.read_bytes() == original
-    assert not (root / "scratchpad.toml").exists()
+    assert not (root / "nodepad.toml").exists()
     assert not [item for item in repository.doctor() if item.level == "error"]
 
 
@@ -278,9 +278,9 @@ def test_intentionally_selected_markerless_root_is_initialized_without_losing_ow
     settings = QtCore.QSettings(str(tmp_path / "settings.ini"), QtCore.QSettings.IniFormat)
     explicit = str(root) if selection == "explicit" else None
     if selection == "environment":
-        monkeypatch.setenv("SCRATCHPAD_ROOT", str(root))
+        monkeypatch.setenv("NODEPAD_ROOT", str(root))
     else:
-        monkeypatch.delenv("SCRATCHPAD_ROOT", raising=False)
+        monkeypatch.delenv("NODEPAD_ROOT", raising=False)
     monkeypatch.setattr(
         QtWidgets.QFileDialog,
         "getExistingDirectory",
@@ -295,7 +295,7 @@ def test_intentionally_selected_markerless_root_is_initialized_without_losing_ow
 
 @pytest.mark.gui
 def test_guided_settings_preserve_legacy_projection_and_owner_bytes(qtbot, tmp_path):
-    repo = ScratchpadRepository(tmp_path)
+    repo = NodePadRepository(tmp_path)
     repo.initialize("Legacy")
     original = repo.readme.read_bytes()
     dialog = SettingsDialog(repo.projection_manager.config)
@@ -427,7 +427,7 @@ def test_github_destination_setup_uses_api_choices_instead_of_blank_path_cells(
     assert renamed.repository == "octocat/notes"
     assert renamed.directory == "docs/notes"
 
-    repository = ScratchpadRepository(tmp_path)
+    repository = NodePadRepository(tmp_path)
     repository.initialize("Settings")
     settings = SettingsDialog(
         repository.projection_manager.config,
@@ -470,7 +470,7 @@ def test_qt_catalog_configuration_preview_and_submission_use_shared_service(
     seed_catalog(remote)
     workspace = tmp_path / "workspace"
     workspace.mkdir()
-    repo = ScratchpadRepository(workspace)
+    repo = NodePadRepository(workspace)
     repo.initialize("Qt destination catalog")
     note = repo.create(CreateNoteRequest("ideas", "Qt note", "Body"))
     research = repo.create(CreateNoteRequest("research", "Qt research", "Research"))

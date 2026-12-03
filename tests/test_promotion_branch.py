@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from simple_scratchpad.application import ScratchpadApplication
-from simple_scratchpad.models import ArtifactDraft, GitHubDestination
-from simple_scratchpad.promotion import PromotionError, PromotionService
+from nodepad.application import NodePadApplication
+from nodepad.models import ArtifactDraft, GitHubDestination
+from nodepad.promotion import PromotionError, PromotionService
 
 
 from promotion_support import LocalGitHub
@@ -18,7 +18,7 @@ def prepared_promotion(tmp_path: Path, branch: str | None):
     remote = LocalGitHub(tmp_path)
     workspace = tmp_path / "workspace"
     workspace.mkdir()
-    application = ScratchpadApplication(workspace)
+    application = NodePadApplication(workspace)
     application.initialize("Branch regression", preset="personal")
     application.config.add_destination(GitHubDestination("docs", "owner/repo", "docs", branch))
     artifact = application.create(ArtifactDraft("ideas", "Publish", "new note"))

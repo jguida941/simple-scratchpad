@@ -17,7 +17,7 @@ import uuid
 from typing import Callable, Iterable, Iterator
 from urllib.parse import urlencode, urlsplit
 
-from .application import ScratchpadApplication
+from .application import NodePadApplication
 from .destination_catalog import CatalogError, catalog_bytes, checkout_path
 from .external_process import run_external
 from .io_utils import atomic_write_bytes, atomic_write_text
@@ -41,12 +41,12 @@ class PromotionService:
 
     def __init__(
         self,
-        application: ScratchpadApplication,
+        application: NodePadApplication,
         *,
         runner: Callable[..., subprocess.CompletedProcess[str]] | None = None,
     ) -> None:
         self.application = application
-        self.root = application.root / ".scratchpad" / "promotions"
+        self.root = application.root / ".nodepad" / "promotions"
         self.runner = runner
 
     def _directory(self, identity: str) -> Path:
@@ -369,7 +369,7 @@ class PromotionService:
                 return self.reviewed_preview(identity)
             if plan.state == PromotionState.SUBMITTED:
                 raise PromotionError("a submitted promotion cannot be previewed again")
-            with tempfile.TemporaryDirectory(prefix="scratchpad-promotion-preview-") as raw:
+            with tempfile.TemporaryDirectory(prefix="nodepad-promotion-preview-") as raw:
                 checkout = Path(raw) / "target"
                 base_branch = self._clone_base(
                     plan.destination.repository, checkout, plan.destination.base_branch, shallow=True
@@ -423,17 +423,17 @@ class PromotionService:
             raise PromotionError("publication commit differs from the reviewed parent or tree")
 
     def _record_intent(self, plan: PromotionPlan, checkout: Path) -> PromotionPlan:
-        branch = f"scratchpad/{plan.id}"
+        branch = f"nodepad/{plan.id}"
         if branch == plan.preview_base_branch or self._remote_revision(checkout, branch) is not None:
             raise PromotionError("publication branch already exists without a matching saved intent; refusing to overwrite it")
         self._run(["git", "checkout", "-b", branch], cwd=checkout)
-        self._run(["git", "commit", "-m", f"docs: promote Scratchpad material ({plan.id})"], cwd=checkout)
+        self._run(["git", "commit", "-m", f"docs: promote NodePad material ({plan.id})"], cwd=checkout)
         commit = self._run(["git", "rev-parse", "HEAD"], cwd=checkout).stdout.strip()
         intent = replace(plan, state=PromotionState.PUBLISHING, branch=branch, publication_commit=commit)
         self._verify_publication_commit(intent, checkout)
         # Save the exact commit object and its reviewed parent prerequisite before
         # any network write. A restarted process can push that same object.
-        with tempfile.TemporaryDirectory(prefix="scratchpad-publication-bundle-") as raw:
+        with tempfile.TemporaryDirectory(prefix="nodepad-publication-bundle-") as raw:
             bundle = Path(raw) / "publication.bundle"
             self._run(
                 ["git", "bundle", "create", str(bundle), f"refs/heads/{branch}", f"^{plan.base_revision}"],
@@ -484,7 +484,7 @@ class PromotionService:
 
     def _resume_intent(self, plan: PromotionPlan, checkout: Path) -> PromotionPlan:
         if (
-            not plan.state.recoverable or plan.branch != f"scratchpad/{plan.id}"
+            not plan.state.recoverable or plan.branch != f"nodepad/{plan.id}"
             or plan.branch == plan.preview_base_branch or not plan.publication_commit
             or not plan.bundle_sha256
         ):
@@ -533,8 +533,8 @@ class PromotionService:
             self._run([
                 "gh", "pr", "create", "--draft", "--repo", pushed.destination.repository,
                 "--base", pushed.preview_base_branch, "--head", pushed.branch,
-                "--title", f"Promote Scratchpad material ({pushed.id})",
-                "--body", "Prepared and reviewed through Simple Scratchpad.",
+                "--title", f"Promote NodePad material ({pushed.id})",
+                "--body", "Prepared and reviewed through NodePad.",
             ], cwd=checkout)
             url = self._matching_pull_request(pushed, checkout)
             if url is None:
@@ -556,7 +556,7 @@ class PromotionService:
             if plan.state != PromotionState.PREVIEWED and not plan.state.recoverable:
                 raise PromotionError("preview the exact destination diff and base branch before submitting")
             self._validate_review(plan)
-            with tempfile.TemporaryDirectory(prefix="scratchpad-promotion-submit-") as raw:
+            with tempfile.TemporaryDirectory(prefix="nodepad-promotion-submit-") as raw:
                 checkout = Path(raw) / "target"
                 try:
                     self._run(["gh", "auth", "status"])

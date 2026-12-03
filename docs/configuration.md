@@ -1,6 +1,6 @@
 # Configuration
 
-`scratchpad.toml` is the portable customization front door shared by the CLI, desktop, and web
+`nodepad.toml` is the portable customization front door shared by the CLI, desktop, and web
 interfaces. It stores user choices only:
 
 - templates and categories;
@@ -15,9 +15,9 @@ It never stores credentials, access tokens, repository clones, live CI state, or
 ## Start from a preset
 
 ```console
-scratchpad config init --preset personal
-scratchpad config validate
-scratchpad config show
+nodepad config init --preset personal
+nodepad config validate
+nodepad config show
 ```
 
 `personal`, `project`, `hybrid`, `legacy`, and `none` differ only in their initial catalog
@@ -64,13 +64,13 @@ repository = "owner/project-a"
 directory = "docs/notes"
 base_branch = "main"
 catalog_path = "README.md"
-catalog_marker = "scratchpad"
+catalog_marker = "nodepad"
 catalog_format = "both"
 catalog_create = false
 catalog_preserve_categories = true
 ```
 
-This example assumes the destination README already contains the matching `scratchpad`
+This example assumes the destination README already contains the matching `nodepad`
 marker pair. For initial creation, review the instructions in
 [GitHub publishing](github-promotions.md#destination-readme-and-catalog-indexes).
 
@@ -99,14 +99,14 @@ without turning every command and dialog into an oversized control.
 The CLI handles targeted updates without opening a text editor:
 
 ```console
-scratchpad config get appearance.theme
-scratchpad config set appearance.theme '"dark"'
-scratchpad config set appearance.font_scale 1.1
-scratchpad config set appearance.interface_scale 1.0
-scratchpad config unset shortcuts.quick_capture
+nodepad config get appearance.theme
+nodepad config set appearance.theme '"dark"'
+nodepad config set appearance.font_scale 1.1
+nodepad config set appearance.interface_scale 1.0
+nodepad config unset shortcuts.quick_capture
 ```
 
-Use `scratchpad config edit` for the complete file. Scratchpad opens a temporary copy in `VISUAL`,
+Use `nodepad config edit` for the complete file. NodePad opens a temporary copy in `VISUAL`,
 then `EDITOR`, validates the result, writes a backup, and atomically replaces the live configuration
 only when the edited document is valid.
 
@@ -116,11 +116,11 @@ interface, invalid content does not replace the current file.
 ## GitHub destinations
 
 ```console
-scratchpad config destination browse
-scratchpad config destination add project-a owner/project-a \
+nodepad config destination browse
+nodepad config destination add project-a owner/project-a \
   --directory docs/notes --base-branch main
-scratchpad config destination list
-scratchpad config destination remove project-a
+nodepad config destination list
+nodepad config destination remove project-a
 ```
 
 `destination browse` is the normal CLI setup path. It uses the authenticated GitHub API to present
@@ -138,7 +138,7 @@ do not rewrite the destination already captured in an incomplete publication.
 ### Optional destination catalogs
 
 In a GitHub destination table, set `catalog_path` to a repository-relative Markdown file,
-`catalog_marker` to the owned marker ID (default `scratchpad`), `catalog_format` to `both`,
+`catalog_marker` to the owned marker ID (default `nodepad`), `catalog_format` to `both`,
 `markdown`, or `text`, and `catalog_create = true` only to allow creating a new owned block.
 Omit `catalog_path` to disable remote index updates. The destination's configured note directory
 is the scan scope. Set `catalog_preserve_categories = true` to preserve source folder paths
@@ -149,10 +149,10 @@ See [Destination README and catalog indexes](github-promotions.md) for examples.
 ## Catalog projections
 
 ```console
-scratchpad config projection add research docs/research-index.md \
+nodepad config projection add research docs/research-index.md \
   --title Research --kind research --tag publish
-scratchpad config projection list
-scratchpad config projection remove research
+nodepad config projection list
+nodepad config projection remove research
 ```
 
 Removing a projection stops future updates but deliberately leaves its existing marker block in
@@ -160,11 +160,11 @@ place. That avoids silently deleting content from a user-owned document. See [Ca
 
 ## Backups and recovery
 
-Every changed configuration is backed up under `.scratchpad/config-backups/` before replacement.
+Every changed configuration is backed up under `.nodepad/config-backups/` before replacement.
 
 ```console
-scratchpad config backup list
-scratchpad config backup restore scratchpad-20260815T120000.000000Z.toml
+nodepad config backup list
+nodepad config backup restore nodepad-20260815T120000.000000Z.toml
 ```
 
 Restore is also validated and backed up, so it remains recoverable. Backups are local workspace

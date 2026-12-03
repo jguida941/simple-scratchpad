@@ -1,4 +1,4 @@
-# Using Scratchpad
+# Using NodePad
 
 The terminal, desktop app, and local web workbench are adapters over the same application service.
 An artifact created in one appears in the others after refresh; storage and safety behavior do not
@@ -26,19 +26,19 @@ settings determines which configured view opens on startup.
 
 The Markdown or plain-text artifact is the source of truth and can be opened in any text editor.
 Structured metadata, copied attachments, configuration backups, recoverable trash, and promotion
-bundles are stored under `.scratchpad/`. Managed paths stay inside the selected workspace root;
+bundles are stored under `.nodepad/`. Managed paths stay inside the selected workspace root;
 moves and restores never overwrite an existing target. Keep the workspace, including this state
-and `scratchpad.toml`, when backing up notes or moving them to another device. For catalog ownership
+and `nodepad.toml`, when backing up notes or moving them to another device. For catalog ownership
 and recovery rules, see [Catalogs and projections](catalogs.md) and [Troubleshooting](troubleshooting.md).
 
 ## Capture from the terminal
 
-Run the installed `scratchpad` command inside the intended workspace, or set its global
+Run the installed `nodepad` command inside the intended workspace, or set its global
 `--root` option. From the checkout, `python run.py cli --root /path/to/workspace add` is equivalent.
-With no arguments, the installed `scratchpad` starts the same interactive capture flow as `scratchpad add`:
+With no arguments, the installed `nodepad` starts the same interactive capture flow as `nodepad add`:
 
 ```console
-$ scratchpad add
+$ nodepad add
 
 What are you adding?
   1. Class note
@@ -63,7 +63,7 @@ Created ideas/capture-latency.md
 Pipes make capture repeatable:
 
 ```console
-printf 'Dominators reveal natural loops.\n' | scratchpad add \
+printf 'Dominators reveal natural loops.\n' | nodepad add \
   --kind note --category classes --course CS410 \
   --title "Control-flow recovery" --stdin
 ```
@@ -80,13 +80,13 @@ Modes add metadata without replacing the portable source file.
 | Research | Question, sources, related project |
 
 ```console
-scratchpad add --kind task --format text --category tasks \
+nodepad add --kind task --format text --category tasks \
   --title "Ship release" --priority high --due 2026-08-20 --status open --stdin
 
-scratchpad add --kind snippet --category code --title "Retry helper" \
+nodepad add --kind snippet --category code --title "Retry helper" \
   --language python --related-path src/client.py --stdin
 
-scratchpad add --kind research --category research --title "Local-first sync" \
+nodepad add --kind research --category research --title "Local-first sync" \
   --question "Which conflicts require user review?" \
   --source-url https://example.com/paper --related-project knowledge-tools --stdin
 ```
@@ -94,39 +94,39 @@ scratchpad add --kind research --category research --title "Local-first sync" \
 Search and list can filter by kind, category, status, or repeated tags:
 
 ```console
-$ scratchpad list --kind research --tag publish
+$ nodepad list --kind research --tag publish
 research/local-first-sync.md - Local-first sync [research status=active tags=publish]
 
-$ scratchpad search canonical --kind note
+$ nodepad search canonical --kind note
 ideas/source-of-truth.md - Source of truth [note]
 
-$ scratchpad doctor
+$ nodepad doctor
 OK: 4 note(s); catalogs, metadata, and trash are consistent.
 ```
 
 ![CLI list, filtered search, and doctor workflow using synthetic notes](images/cli-workflow.png)
 
-## Edit without leaving Scratchpad
+## Edit without leaving NodePad
 
 The CLI can replace content from standard input, from a UTF-8 file, or through `VISUAL`/`EDITOR`.
 It also changes title, kind, tags, and status. `--expect-sha256` refuses a stale scripted write.
 
 ```console
 printf '# Source of truth\n\nUpdated in the CLI.\n' | \
-  scratchpad edit ideas/source-of-truth.md --stdin --status active --tags canonical,local-first
+  nodepad edit ideas/source-of-truth.md --stdin --status active --tags canonical,local-first
 ```
 
 The desktop and browser interfaces expose complete content editing with explicit **Save** and
 **Revert** actions. Neither autosaves. Selecting another artifact, switching modes, refreshing, or
 closing with a dirty draft requires a decision. Saves carry the SHA-256 loaded with the artifact;
-if another program changed the file, Scratchpad preserves the draft and reports a conflict.
+if another program changed the file, NodePad preserves the draft and reports a conflict.
 
 ## Desktop workbench
 
 Launch the current workspace:
 
 ```console
-python run.py gui --root /path/to/scratchpad
+python run.py gui --root /path/to/nodepad
 ```
 
 The desktop window provides:
@@ -154,7 +154,7 @@ inputs, disabled states, selection, and preview surfaces. You can change the wor
 Settings or with the same validated configuration service used by every interface:
 
 ```console
-scratchpad config set appearance.theme dark
+nodepad config set appearance.theme dark
 python run.py gui
 ```
 
@@ -180,7 +180,7 @@ and recovery.
 Launch the loopback-only web interface:
 
 ```console
-python run.py web --root /path/to/scratchpad
+python run.py web --root /path/to/nodepad
 ```
 
 The loopback URL opens a responsive list/editor workbench. The page receives a per-process mutation
@@ -207,13 +207,13 @@ Trash never expires automatically. A verified payload, manifest, checksum, origi
 timestamp, and optional structured metadata are secured before the live artifact is removed.
 
 ```console
-$ scratchpad trash put ideas/capture-latency.md
+$ nodepad trash put ideas/capture-latency.md
 Trashed ideas/capture-latency.md as 20260815T120000Z-a1b2c3d4e5
 
-$ scratchpad trash list
+$ nodepad trash list
 20260815T120000Z-a1b2c3d4e5 - ideas/capture-latency.md - Capture latency - 2026-08-15T12:00:00Z
 
-$ scratchpad trash restore 20260815T120000Z-a1b2c3d4e5
+$ nodepad trash restore 20260815T120000Z-a1b2c3d4e5
 Restored 20260815T120000Z-a1b2c3d4e5 -> ideas/capture-latency.md
 ```
 
@@ -224,11 +224,11 @@ interactive confirmation or `--yes`.
 
 ## Attach files
 
-By default, an attachment is copied below `.scratchpad/attachments/<artifact-id>/` and checksum-bound
+By default, an attachment is copied below `.nodepad/attachments/<artifact-id>/` and checksum-bound
 in metadata:
 
 ```console
-scratchpad attach research/local-first-sync.md ./diagram.png
+nodepad attach research/local-first-sync.md ./diagram.png
 ```
 
 Use `--link` to retain an absolute external link instead. Linked files are not copied or made

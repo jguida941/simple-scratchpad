@@ -90,7 +90,7 @@ class GitHubDestination:
     directory: str = ""
     base_branch: str | None = None
     catalog_path: str | None = None
-    catalog_marker: str = "scratchpad"
+    catalog_marker: str = "nodepad"
     catalog_create: bool = False
     catalog_format: str = "both"
     catalog_preserve_categories: bool = False
@@ -134,7 +134,7 @@ class GitHubDestination:
             str(item.get("directory", "")).strip("/"),
             str(item["base_branch"]) if item.get("base_branch") else None,
             item.get("catalog_path") or None,
-            item.get("catalog_marker", "scratchpad"),
+            item.get("catalog_marker", "nodepad"),
             item.get("catalog_create", False),
             item.get("catalog_format", "both"),
             item.get("catalog_preserve_categories", False),

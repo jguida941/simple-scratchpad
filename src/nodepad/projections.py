@@ -14,8 +14,8 @@ from .io_utils import atomic_write_text
 from .models import ArtifactKind, Projection
 
 
-LEGACY_START = "<!-- SCRATCHPAD_INDEX_START -->"
-LEGACY_END = "<!-- SCRATCHPAD_INDEX_END -->"
+LEGACY_START = "<!-- NODEPAD_INDEX_START -->"
+LEGACY_END = "<!-- NODEPAD_INDEX_END -->"
 
 
 class CatalogItem(Protocol):
@@ -33,8 +33,8 @@ def markers(spec: Projection) -> tuple[str, str]:
     if spec.id == "legacy-readme" and spec.target == Path("README.md"):
         return LEGACY_START, LEGACY_END
     return (
-        f"<!-- SCRATCHPAD_PROJECTION_START:{spec.id} -->",
-        f"<!-- SCRATCHPAD_PROJECTION_END:{spec.id} -->",
+        f"<!-- NODEPAD_PROJECTION_START:{spec.id} -->",
+        f"<!-- NODEPAD_PROJECTION_END:{spec.id} -->",
     )
 
 

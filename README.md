@@ -1,24 +1,25 @@
-# Simple Scratchpad
+# NodePad
 
-[![CI](https://github.com/jguida941/simple-scratchpad/actions/workflows/ci.yml/badge.svg)](https://github.com/jguida941/simple-scratchpad/actions/workflows/ci.yml)
+[![CI](https://github.com/jguida941/NodePad/actions/workflows/ci.yml/badge.svg)](https://github.com/jguida941/NodePad/actions/workflows/ci.yml)
 
-Simple Scratchpad is a local workspace for managing notes, tasks, code snippets, and
-research across multiple projects. Capture and search everything in one place, generate
-Markdown indexes, and publish selected files to different GitHub repositories.
+NodePad is a local-first document hub for organizing and publishing documents across multiple GitHub repositories.
+Keep notes, tasks, code snippets, and research in one workspace, then send selected
+documents to a saved repository without opening or switching between project checkouts.
 
-Each saved destination can maintain its own README or catalog, with separate sections
-for your note categories. Review the combined changes in a draft pull request before
-they reach the destination branch.
+Choose a repository, branch, and folder once. NodePad can publish your files, preserve
+their categories, and update the destination README or a separate Markdown index in the
+same draft pull request. Review the exact changes before publishing; your original files
+stay local and the destination branch is not changed by publication.
 
 Use the desktop app, local browser interface, or command line. Your notes are ordinary
-Markdown and plain-text files that remain readable without Scratchpad.
+Markdown and plain-text files that remain readable without NodePad.
 
-![Simple Scratchpad desktop workbench showing a searchable collection and Markdown preview](docs/images/gui-overview.png)
+![NodePad desktop workbench showing a searchable collection and Markdown preview](docs/images/gui-overview.png)
 
 ## How it works
 
 Suppose you work on several repositories. Instead of opening each project whenever
-you have an idea, capture it in Scratchpad and choose where it belongs.
+you have an idea, capture it in NodePad and choose where it belongs.
 
 - **Capture and organize**: keep project notes, tasks, snippets, and research in a
   searchable workspace.
@@ -34,8 +35,8 @@ you have an idea, capture it in Scratchpad and choose where it belongs.
 Requires Python 3.10 through 3.14 on macOS, Windows, or Linux.
 
 ```sh
-git clone https://github.com/jguida941/simple-scratchpad.git
-cd simple-scratchpad
+git clone https://github.com/jguida941/NodePad.git
+cd NodePad
 python run.py
 ```
 
@@ -63,10 +64,10 @@ removal. See [installation and cleanup](docs/installation.md#inspect-and-reclaim
 
 ## Live artifact index
 
-Scratchpad generates the links below from the artifacts in this repository.
+NodePad generates the links below from the artifacts in this repository.
 
-<!-- SCRATCHPAD_INDEX_START -->
+<!-- NODEPAD_INDEX_START -->
 
 _No notes captured yet._
 
-<!-- SCRATCHPAD_INDEX_END -->
+<!-- NODEPAD_INDEX_END -->

@@ -15,7 +15,7 @@ def configure_paths(monkeypatch, tmp_path: Path):
     environment = tmp_path / ".venv"
     monkeypatch.setattr(bootstrap, "ROOT", tmp_path)
     monkeypatch.setattr(bootstrap, "VENV", environment)
-    monkeypatch.setattr(bootstrap, "FINGERPRINT", environment / ".scratchpad-fingerprint.json")
+    monkeypatch.setattr(bootstrap, "FINGERPRINT", environment / ".nodepad-fingerprint.json")
     return environment
 
 
@@ -60,8 +60,8 @@ def test_changed_fingerprint_reconciles_with_argument_array_and_no_shell(monkeyp
         "--require-virtualenv", "--no-cache-dir", "--disable-pip-version-check",
         "-e", ".[gui,test]",
     ]
-    assert calls[0][1].get("shell") is None
-    assert calls[0][1]["env"]["PIP_CONFIG_FILE"] == os.devnull
+    assert all(kwargs.get("shell") is None for _, kwargs in calls)
+    assert all(kwargs["env"]["PIP_CONFIG_FILE"] == os.devnull for _, kwargs in calls)
     assert calls[1][0] == [str(python), "-I", "-m", "pip", "--isolated", "check"]
     assert json.loads(bootstrap.FINGERPRINT.read_text(encoding="utf-8"))["extras"] == ["gui", "test"]
 
@@ -233,7 +233,7 @@ def test_uninstall_alias_is_permanent_local_and_does_not_bootstrap(
     environment = configure_paths(monkeypatch, tmp_path)
     make_environment(environment)
     old = make_environment(tmp_path / ".venv.quarantine-20261203T120000Z")
-    workspace = tmp_path / "scratchpad.toml"
+    workspace = tmp_path / "nodepad.toml"
     workspace.write_text("owner configuration", encoding="utf-8")
     monkeypatch.setattr(
         subprocess, "run", lambda *a, **k: pytest.fail("uninstall must not run a subprocess")

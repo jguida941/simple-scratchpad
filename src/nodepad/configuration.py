@@ -1,4 +1,4 @@
-"""Validated, recoverable user customization in ``scratchpad.toml``.
+"""Validated, recoverable user customization in ``nodepad.toml``.
 
 The file stores user choices only: modes, categories, templates, appearance,
 shortcuts, saved views, catalog projections, and GitHub destinations.  It never
@@ -44,7 +44,7 @@ _DEFAULTS: dict[str, Any] = {
 
 
 class ConfigurationError(ValueError):
-    """The configuration is readable TOML but not a valid Scratchpad config."""
+    """The configuration is readable TOML but not a valid NodePad config."""
 
 
 def _merge(base: dict[str, Any], overlay: dict[str, Any]) -> dict[str, Any]:
@@ -73,7 +73,7 @@ def _safe_relative_directory(value: str, label: str) -> str:
 
 
 @dataclass(frozen=True)
-class ScratchpadConfig:
+class NodePadConfig:
     data: dict[str, Any]
 
     @property
@@ -135,8 +135,8 @@ class ConfigStore:
 
     def __init__(self, root: str | Path) -> None:
         self.root = Path(root).expanduser().resolve()
-        self.path = self.root / "scratchpad.toml"
-        self.backup_root = self.root / ".scratchpad" / "config-backups"
+        self.path = self.root / "nodepad.toml"
+        self.backup_root = self.root / ".nodepad" / "config-backups"
 
     def _document(self) -> dict[str, Any]:
         if not self.path.exists():
@@ -144,20 +144,20 @@ class ConfigStore:
         try:
             document = loads(self.path.read_text(encoding="utf-8"))
         except (OSError, UnicodeError, TomlCodecError) as exc:
-            raise ConfigurationError(f"scratchpad.toml is not valid TOML: {exc}") from exc
+            raise ConfigurationError(f"nodepad.toml is not valid TOML: {exc}") from exc
         if not isinstance(document, dict):
-            raise ConfigurationError("scratchpad.toml must contain a TOML table")
+            raise ConfigurationError("nodepad.toml must contain a TOML table")
         return document
 
-    def load(self) -> ScratchpadConfig:
+    def load(self) -> NodePadConfig:
         merged = _merge(_DEFAULTS, self._document())
         self.validate(merged)
-        return ScratchpadConfig(merged)
+        return NodePadConfig(merged)
 
     @staticmethod
     def validate(data: dict[str, Any]) -> None:
         if data.get("schema", CONFIG_SCHEMA) != CONFIG_SCHEMA:
-            raise ConfigurationError(f"unsupported scratchpad.toml schema: {data.get('schema')!r}")
+            raise ConfigurationError(f"unsupported nodepad.toml schema: {data.get('schema')!r}")
         workspace = data.get("workspace", {})
         modes = workspace.get("enabled_modes", [])
         if not isinstance(modes, list) or not modes:
@@ -259,7 +259,7 @@ class ConfigStore:
         if not self.path.exists():
             return None
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
-        target = self.backup_root / f"scratchpad-{stamp}.toml"
+        target = self.backup_root / f"nodepad-{stamp}.toml"
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(self.path.read_bytes())
         return target
@@ -268,7 +268,7 @@ class ConfigStore:
         try:
             parsed = loads(text)
         except TomlCodecError as exc:
-            raise ConfigurationError(f"scratchpad.toml is not valid TOML: {exc}") from exc
+            raise ConfigurationError(f"nodepad.toml is not valid TOML: {exc}") from exc
         self.validate(_merge(_DEFAULTS, parsed))
         if self.path.exists() and self.path.read_text(encoding="utf-8") == text:
             return
@@ -278,7 +278,7 @@ class ConfigStore:
 
     def save_document(self, document: dict[str, Any]) -> None:
         self._save_text(
-            "# Simple Scratchpad user customization; credentials never belong here.\n\n" + dumps(document)
+            "# NodePad user customization; credentials never belong here.\n\n" + dumps(document)
         )
 
     def initialize(self, preset: str = "personal") -> bool:
@@ -295,9 +295,9 @@ class ConfigStore:
             declared.append(
                 {
                     "id": "catalog",
-                    "target": "docs/scratchpad-index.md",
+                    "target": "docs/nodepad-index.md",
                     "style": "full",
-                    "title": "Scratchpad Index",
+                    "title": "NodePad Index",
                 }
             )
         elif preset == "hybrid":
@@ -308,7 +308,7 @@ class ConfigStore:
                         "id": "readme-summary",
                         "target": "README.md",
                         "style": "summary",
-                        "title": "Scratchpad Notes",
+                        "title": "NodePad Notes",
                     },
                 ]
             )
@@ -570,7 +570,7 @@ class ConfigStore:
     def backups(self) -> Iterable[Path]:
         if not self.backup_root.exists():
             return ()
-        return tuple(sorted(self.backup_root.glob("scratchpad-*.toml"), reverse=True))
+        return tuple(sorted(self.backup_root.glob("nodepad-*.toml"), reverse=True))
 
     def restore(self, backup_name: str) -> None:
         if Path(backup_name).name != backup_name:

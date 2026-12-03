@@ -1,4 +1,4 @@
-"""Compatibility repository API over Scratchpad's portable text storage.
+"""Compatibility repository API over NodePad's portable text storage.
 
 This module deliberately performs no terminal I/O and never imports Qt.
 Markdown and plain-text files are canonical; generated indexes are projections.
@@ -21,15 +21,15 @@ from .io_utils import atomic_write_bytes, atomic_write_text
 from .configuration import ConfigurationError
 from .projections import ProjectionManager
 
-INDEX_START = "<!-- SCRATCHPAD_INDEX_START -->"
-INDEX_END = "<!-- SCRATCHPAD_INDEX_END -->"
+INDEX_START = "<!-- NODEPAD_INDEX_START -->"
+INDEX_END = "<!-- NODEPAD_INDEX_END -->"
 TRASH_MANIFEST_VERSION = 2
 SUPPORTED_NOTE_SUFFIXES = {".md", ".txt"}
 
 RESERVED_TOP_LEVEL = {
     ".git",
     ".github",
-    ".scratchpad",
+    ".nodepad",
     "build",
     "contracts",
     "dist",
@@ -139,7 +139,7 @@ def safe_relative_path(value: str | Path, label: str = "path") -> Path:
         raise ValueError(f"{label} cannot be empty")
     path = Path(raw)
     if path.is_absolute() or ".." in path.parts:
-        raise ValueError(f"{label} must stay inside the Scratchpad repository")
+        raise ValueError(f"{label} must stay inside the NodePad repository")
     if path == Path(".") or not path.parts:
         raise ValueError(f"{label} cannot be empty")
     return path
@@ -182,17 +182,17 @@ def readme_outside_index(readme: str) -> tuple[str, str]:
     return readme[:start], readme[end + len(INDEX_END) :]
 
 
-class ScratchpadRepository:
+class NodePadRepository:
     """Filesystem repository API used identically by every front end."""
 
     def __init__(self, root: str | Path) -> None:
         self.root = Path(root).expanduser().resolve()
         if not self.root.exists():
-            raise FileNotFoundError(f"Scratchpad root does not exist: {self.root}")
+            raise FileNotFoundError(f"NodePad root does not exist: {self.root}")
         if not self.root.is_dir():
-            raise ValueError(f"Scratchpad root is not a directory: {self.root}")
+            raise ValueError(f"NodePad root is not a directory: {self.root}")
         self.readme = self.root / "README.md"
-        self.trash_root = self.root / ".scratchpad" / "trash"
+        self.trash_root = self.root / ".nodepad" / "trash"
         self.projection_manager = ProjectionManager(self.root)
 
     def _has_symlink_component(self, relative: Path) -> Path | None:
@@ -232,7 +232,7 @@ class ScratchpadRepository:
         try:
             resolved.relative_to(self.root)
         except ValueError as exc:
-            raise ValueError(f"{label} resolves outside the Scratchpad repository") from exc
+            raise ValueError(f"{label} resolves outside the NodePad repository") from exc
         return relative
 
     def initialize(self, title: str | None = None) -> bool:
@@ -240,7 +240,7 @@ class ScratchpadRepository:
             return self.projection_manager.refresh(self.notes())
         if self.readme.exists():
             return self.reindex()
-        heading = one_line(title or display_name(self.root.name) or "Scratchpad", "title")
+        heading = one_line(title or display_name(self.root.name) or "NodePad", "title")
         spec = self.projection_manager.specs()[0]
         body = self.projection_manager.render(spec, self.notes())
         initial = (
@@ -253,7 +253,7 @@ class ScratchpadRepository:
     def _preflight_readme(self) -> str:
         specs = self.projection_manager.specs()
         if any(spec.id == "legacy-readme" and spec.target == Path("README.md") for spec in specs) and not self.readme.exists():
-            raise FileNotFoundError("README.md does not exist; run: scratchpad init")
+            raise FileNotFoundError("README.md does not exist; run: nodepad init")
         self.projection_manager.preflight()
         return self.readme.read_text(encoding="utf-8") if self.readme.exists() else ""
 

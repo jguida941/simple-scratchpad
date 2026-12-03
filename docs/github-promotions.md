@@ -12,11 +12,11 @@ their README indexes.
 - Git is installed.
 - [GitHub CLI](https://cli.github.com/) is installed and authenticated.
 - The configured account can clone, push a branch, and create a draft PR in the destination repository.
-- A named destination exists in `scratchpad.toml`.
+- A named destination exists in `nodepad.toml`.
 
 ```console
 gh auth status
-scratchpad config destination browse
+nodepad config destination browse
 ```
 
 The interactive setup loads repositories you can push to, their branches, and their repository
@@ -53,18 +53,18 @@ a remote index, edit the saved destination in Settings → GitHub.
 | --- | --- | --- |
 | Destination folder | `docs/notes` | Where the selected files go |
 | Catalog file | `README.md` | Markdown document that holds the generated links |
-| Marker ID | `scratchpad` | Which section of that document Scratchpad manages |
+| Marker ID | `nodepad` | Which section of that document NodePad manages |
 | Include files | Markdown and text | Which file formats enter the index |
 | Allow creating a new managed index block | Enabled for a new block | Permission to append the marker block when absent |
 | Preserve note categories | Enabled | Retain source folder paths and group links by category |
 
 The marker ID is not a category. You can use one ID for a block that contains Ideas,
-Research, and Tasks together. For the ID `scratchpad`, the generated links go between:
+Research, and Tasks together. For the ID `nodepad`, the generated links go between:
 
 ```markdown
-<!-- SCRATCHPAD_PROJECTION_START:scratchpad -->
+<!-- NODEPAD_PROJECTION_START:nodepad -->
 
-<!-- SCRATCHPAD_PROJECTION_END:scratchpad -->
+<!-- NODEPAD_PROJECTION_END:nodepad -->
 ```
 
 Handwritten text stays outside those markers. Leave creation disabled when the correct
@@ -73,7 +73,7 @@ block already exists. Enable it only if you intend to create a new block.
 For the CLI, configure the same options when adding a destination:
 
 ```console
-scratchpad config destination add work owner/project --directory docs/notes \
+nodepad config destination add work owner/project --directory docs/notes \
   --base-branch main --catalog-path README.md --catalog-marker project-notes \
   --catalog-format both --catalog-create --preserve-categories
 ```
@@ -82,9 +82,9 @@ The index scans the configured destination note directory after applying the sel
 files. It includes eligible existing and newly published notes, excludes hidden paths,
 generated indexes, and standard project control documents, and creates links relative
 to the destination catalog. The local workspace and its own indexes stay independent.
-The marker ID selects the section that Scratchpad may update, not a note category.
-For a README that already uses Scratchpad's original index markers, use the desktop
-**Use existing Scratchpad README index** button or set the marker ID to
+The marker ID selects the section that NodePad may update, not a note category.
+For a README that already uses NodePad's original index markers, use the desktop
+**Use existing NodePad README index** button or set the marker ID to
 `legacy-readme` with `README.md`.
 
 ### Preserve note categories
@@ -106,7 +106,7 @@ destination note root appear under Uncategorized. Enabling this option does not 
 or remove previously published flat files. Review the exact preview before publishing.
 
 ```console
-scratchpad config destination add work owner/project --directory docs/notes \
+nodepad config destination add work owner/project --directory docs/notes \
   --base-branch main --catalog-path README.md --catalog-marker legacy-readme \
   --preserve-categories
 ```
@@ -121,17 +121,17 @@ preview again. Nothing is pushed when the combined changes are empty.
 Prepare a recoverable bundle:
 
 ```console
-scratchpad promote prepare --destination work \
+nodepad promote prepare --destination work \
   research/control-flow.md ideas/debugging-checklist.md
 ```
 
-Scratchpad copies the exact source bytes into `.scratchpad/promotions/<id>/`, records source and
+NodePad copies the exact source bytes into `.nodepad/promotions/<id>/`, records source and
 target paths plus SHA-256 hashes, and prints the plan ID.
 
 Clone the destination and print the exact diff:
 
 ```console
-scratchpad promote preview 20260815T120000Z-a1b2c3d4e5
+nodepad promote preview 20260815T120000Z-a1b2c3d4e5
 ```
 
 The preview checks out the configured destination base branch and binds its name, HEAD,
@@ -143,10 +143,10 @@ Review the complete output. Preparing a plan alone cannot submit it.
 Create a draft pull request only after review:
 
 ```console
-scratchpad promote submit 20260815T120000Z-a1b2c3d4e5 --yes
+nodepad promote submit 20260815T120000Z-a1b2c3d4e5 --yes
 ```
 
-Before writing, Scratchpad verifies that:
+Before writing, NodePad verifies that:
 
 - every source artifact still matches its prepared checksum;
 - every promotion payload still matches;
@@ -158,12 +158,12 @@ Before writing, Scratchpad verifies that:
 
 If a check fails before publication, no destination branch is written. Older previews without
 an exact staged Git tree must be previewed again before submission. Successful submission creates
-a new `scratchpad/<plan-id>` branch and a draft pull request. It never pushes directly to the base branch.
+a new `nodepad/<plan-id>` branch and a draft pull request. It never pushes directly to the base branch.
 
 ### Resume an incomplete publication
 
 GitHub may accept a branch push and then reject or fail to acknowledge draft pull request creation.
-Scratchpad saves the exact reviewed commit in a local Git bundle before attempting the first push.
+NodePad saves the exact reviewed commit in a local Git bundle before attempting the first push.
 The plan states are:
 
 | State | Meaning |
@@ -182,13 +182,13 @@ instead of the editable destination picker, even if the current destination sett
 Use **Back to new publication** to leave recovery without changing the saved plan. In the CLI:
 
 ```console
-scratchpad promote list
-scratchpad promote preview 20260815T120000Z-a1b2c3d4e5
-scratchpad promote submit 20260815T120000Z-a1b2c3d4e5 --yes
+nodepad promote list
+nodepad promote preview 20260815T120000Z-a1b2c3d4e5
+nodepad promote submit 20260815T120000Z-a1b2c3d4e5 --yes
 ```
 
 A recovery preview displays the original saved diff instead of generating a new one. If no
-branch was created, Scratchpad checks the source and destination and pushes the exact saved
+branch was created, NodePad checks the source and destination and pushes the exact saved
 commit. If the branch already exists at that commit, it does not push again. It locates a
 matching open draft PR before requesting creation and verifies the resulting PR before recording
 success. A changed base, divergent branch, missing previously confirmed branch, or incompatible
@@ -200,6 +200,6 @@ not adopted automatically; inspect and resolve it before preparing a new publica
 
 For failure diagnosis and older orphan branches, see [Troubleshooting](troubleshooting.md#github-publication-failed-or-was-interrupted).
 
-GitHub credentials remain in the GitHub CLI credential store, not `scratchpad.toml` or promotion
-manifests. CI can run Scratchpad checks and canaries, but publishing to someone else's repository
+GitHub credentials remain in the GitHub CLI credential store, not `nodepad.toml` or promotion
+manifests. CI can run NodePad checks and canaries, but publishing to someone else's repository
 should use a separately reviewed workflow with narrowly scoped credentials and protected environments.

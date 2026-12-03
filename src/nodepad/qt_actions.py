@@ -184,7 +184,7 @@ class DesktopCommands:
             "close",
             "Close Window",
             window.close,
-            tip="Close Simple Scratchpad",
+            tip="Close NodePad",
             shortcut=standard.Close,
         )
         self._make(
@@ -319,7 +319,7 @@ class DesktopCommands:
         )
         self._make(
             "about",
-            "About Simple Scratchpad",
+            "About NodePad",
             window.show_about,
             tip="Show application, Python, and Qt versions",
         )

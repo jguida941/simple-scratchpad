@@ -63,7 +63,7 @@ def _omit_optional_values(value: Any) -> Any:
 class MetadataStore:
     def __init__(self, root: str | Path) -> None:
         self.root = Path(root).expanduser().resolve()
-        self.directory = self.root / ".scratchpad" / "meta"
+        self.directory = self.root / ".nodepad" / "meta"
 
     def _path(self, identity: str) -> Path:
         if not _IDENTIFIER.fullmatch(identity):

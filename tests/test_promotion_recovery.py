@@ -2,8 +2,8 @@
 
 import pytest
 
-from simple_scratchpad.models import PromotionState
-from simple_scratchpad.promotion import PromotionError, PromotionService
+from nodepad.models import PromotionState
+from nodepad.promotion import PromotionError, PromotionService
 
 from test_destination_catalog import setup
 from test_promotion_branch import prepared_promotion
@@ -43,7 +43,7 @@ def test_retry_recovers_exact_commit_after_external_failure(
         service.submit(plan.id, confirmed=True)
     saved = service.read(plan.id)
     assert saved.state == state
-    assert saved.branch == f"scratchpad/{plan.id}"
+    assert saved.branch == f"nodepad/{plan.id}"
     assert saved.publication_commit
     assert saved.preview_tree == reviewed.preview_tree
     assert saved.bundle_sha256
@@ -140,7 +140,7 @@ def test_pending_intent_cannot_publish_changed_source_or_corrupt_bundle(tmp_path
 def test_legacy_orphan_branch_is_not_overwritten(tmp_path):
     remote, service, plan = prepared_promotion(tmp_path, "release/notes")
     service.preview(plan.id)
-    remote.git("branch", f"scratchpad/{plan.id}", remote.release_revision)
+    remote.git("branch", f"nodepad/{plan.id}", remote.release_revision)
     with pytest.raises(PromotionError, match="already exists without a matching saved intent"):
         service.submit(plan.id, confirmed=True)
     assert push_count(remote) == 0

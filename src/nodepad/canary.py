@@ -40,7 +40,7 @@ def _receipt_path_spellings(path: Path) -> tuple[str, ...]:
 def _sanitize_receipt_text(value: str, *, root: Path, base: Path) -> str:
     sanitized = value
     for spelling in _receipt_path_spellings(root):
-        sanitized = sanitized.replace(spelling, "<SCRATCHPAD>")
+        sanitized = sanitized.replace(spelling, "<NODEPAD>")
     for spelling in _receipt_path_spellings(base):
         sanitized = sanitized.replace(spelling, "<CANARY>")
     return sanitized
@@ -63,9 +63,9 @@ def _command_receipt(
     sanitized_err = _sanitize_receipt_text(result.stderr, root=root, base=base)
     return {
         "command": [
-            "scratchpad",
+            "nodepad",
             "--root",
-            "<SCRATCHPAD>",
+            "<NODEPAD>",
             *sanitized_arguments,
         ],
         "exit_code": result.returncode,
@@ -122,17 +122,17 @@ def _prepare_destination(base: Path, environment: dict[str, str]) -> Path:
     remote = base / "destination.git"
     seed.mkdir()
     _checked(["git", "init"], cwd=seed, environment=environment)
-    _checked(["git", "config", "user.name", "Scratchpad Canary"], cwd=seed, environment=environment)
+    _checked(["git", "config", "user.name", "NodePad Canary"], cwd=seed, environment=environment)
     _checked(
-        ["git", "config", "user.email", "scratchpad-canary@example.invalid"],
+        ["git", "config", "user.email", "nodepad-canary@example.invalid"],
         cwd=seed,
         environment=environment,
     )
     (seed / "README.md").write_bytes(
         b"# Synthetic destination\n\nOwner introduction.\n\n"
-        b"<!-- SCRATCHPAD_INDEX_START -->\n\n"
+        b"<!-- NODEPAD_INDEX_START -->\n\n"
         b"- [Existing destination note](docs/notes/existing.md)\n\n"
-        b"<!-- SCRATCHPAD_INDEX_END -->\n\nOwner footer.\n"
+        b"<!-- NODEPAD_INDEX_END -->\n\nOwner footer.\n"
     )
     (seed / "docs" / "notes").mkdir(parents=True)
     (seed / "docs" / "notes" / "existing.md").write_bytes(b"# Existing destination note\n")
@@ -165,25 +165,25 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 arguments = sys.argv[1:]
-pr_file = Path(os.environ["SCRATCHPAD_CANARY_TOOL_LOG"]).with_suffix(".prs.json")
+pr_file = Path(os.environ["NODEPAD_CANARY_TOOL_LOG"]).with_suffix(".prs.json")
 
 def pull_requests():
     return json.loads(pr_file.read_text(encoding="utf-8")) if pr_file.exists() else []
 
 def remote_revision(branch):
     return subprocess.check_output(
-        ["git", "--git-dir", os.environ["SCRATCHPAD_CANARY_REMOTE"], "rev-parse", "refs/heads/" + branch],
+        ["git", "--git-dir", os.environ["NODEPAD_CANARY_REMOTE"], "rev-parse", "refs/heads/" + branch],
         text=True,
     ).strip()
 
-with open(os.environ["SCRATCHPAD_CANARY_TOOL_LOG"], "a", encoding="utf-8") as log:
+with open(os.environ["NODEPAD_CANARY_TOOL_LOG"], "a", encoding="utf-8") as log:
     print(json.dumps({{"tool": "gh", "arguments": arguments}}), file=log)
 if arguments[:2] == ["auth", "status"]:
     raise SystemExit(0)
 if arguments[:1] == ["api"]:
     endpoint = arguments[-1]
     if endpoint == "user":
-        print(json.dumps({{"login": "scratchpad-canary", "name": "Scratchpad Canary"}}))
+        print(json.dumps({{"login": "nodepad-canary", "name": "NodePad Canary"}}))
         raise SystemExit(0)
     if endpoint.startswith("user/repos?"):
         print(json.dumps([[{{
@@ -211,12 +211,12 @@ if arguments[:1] == ["api"]:
     print("unsupported canary gh api endpoint", endpoint, file=sys.stderr)
     raise SystemExit(2)
 if arguments[:2] == ["repo", "clone"]:
-    command = ["git", "clone", os.environ["SCRATCHPAD_CANARY_REMOTE"], arguments[3]]
+    command = ["git", "clone", os.environ["NODEPAD_CANARY_REMOTE"], arguments[3]]
     if "--" in arguments:
         command.extend(arguments[arguments.index("--") + 1:])
     raise SystemExit(subprocess.run(command, check=False).returncode)
 if arguments[:2] == ["pr", "create"]:
-    if os.environ.get("SCRATCHPAD_CANARY_FAIL_PR_CREATE") == "1":
+    if os.environ.get("NODEPAD_CANARY_FAIL_PR_CREATE") == "1":
         print("injected canary PR creation refusal after push", file=sys.stderr)
         raise SystemExit(1)
     assert arguments[arguments.index("--repo") + 1] == "canary/destination"
@@ -250,7 +250,7 @@ import json
 import os
 import sys
 
-with open(os.environ["SCRATCHPAD_CANARY_TOOL_LOG"], "a", encoding="utf-8") as log:
+with open(os.environ["NODEPAD_CANARY_TOOL_LOG"], "a", encoding="utf-8") as log:
     print(json.dumps({{"tool": "editor", "arguments": sys.argv[1:]}}), file=log)
 raise SystemExit(0)
 """,
@@ -295,7 +295,7 @@ def _probe_web(root: Path, environment: dict[str, str]) -> dict[str, object]:
         [
             sys.executable,
             "-m",
-            "simple_scratchpad.web",
+            "nodepad.web",
             "--root",
             str(root),
             "--port",
@@ -338,8 +338,8 @@ def _probe_web(root: Path, environment: dict[str, str]) -> dict[str, object]:
             for route, payload in sorted(payloads.items())
         },
         "exit_code": process.returncode,
-        "stdout_sha256": digest(stdout.replace(str(root), "<SCRATCHPAD>").encode()),
-        "stderr_sha256": digest(stderr.replace(str(root), "<SCRATCHPAD>").encode()),
+        "stdout_sha256": digest(stdout.replace(str(root), "<NODEPAD>").encode()),
+        "stderr_sha256": digest(stderr.replace(str(root), "<NODEPAD>").encode()),
     }
 
 
@@ -409,16 +409,16 @@ def _probe_web_asgi(root: Path) -> dict[str, object]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run the installed Scratchpad front-door canary")
+    parser = argparse.ArgumentParser(description="Run the installed NodePad front-door canary")
     parser.add_argument("--output", default="canary-artifacts")
     args = parser.parse_args(argv)
     output = Path(args.output).resolve()
     output.mkdir(parents=True, exist_ok=True)
     records: list[dict[str, object]] = []
 
-    with tempfile.TemporaryDirectory(prefix="simple-scratchpad-canary-") as raw:
+    with tempfile.TemporaryDirectory(prefix="nodepad-canary-") as raw:
         base = Path(raw)
-        root = base / "demo-scratchpad"
+        root = base / "demo-nodepad"
         root.mkdir()
         tools = base / "tools"
         _write_fake_tools(tools)
@@ -429,15 +429,15 @@ def main(argv: list[str] | None = None) -> int:
         environment["GIT_CONFIG_COUNT"] = "1"
         environment["GIT_CONFIG_KEY_0"] = "core.autocrlf"
         environment["GIT_CONFIG_VALUE_0"] = "false"
-        environment["GIT_AUTHOR_NAME"] = "Scratchpad Canary"
-        environment["GIT_AUTHOR_EMAIL"] = "scratchpad-canary@example.invalid"
-        environment["GIT_COMMITTER_NAME"] = "Scratchpad Canary"
-        environment["GIT_COMMITTER_EMAIL"] = "scratchpad-canary@example.invalid"
+        environment["GIT_AUTHOR_NAME"] = "NodePad Canary"
+        environment["GIT_AUTHOR_EMAIL"] = "nodepad-canary@example.invalid"
+        environment["GIT_COMMITTER_NAME"] = "NodePad Canary"
+        environment["GIT_COMMITTER_EMAIL"] = "nodepad-canary@example.invalid"
         tool_log = base / "canary-tools.jsonl"
-        environment["SCRATCHPAD_CANARY_TOOL_LOG"] = str(tool_log)
+        environment["NODEPAD_CANARY_TOOL_LOG"] = str(tool_log)
         resolved_tools = _assert_fake_tool_resolution(tools, environment)
         remote = _prepare_destination(base, environment)
-        environment["SCRATCHPAD_CANARY_REMOTE"] = str(remote)
+        environment["NODEPAD_CANARY_REMOTE"] = str(remote)
 
         def run(
             arguments: list[str],
@@ -448,7 +448,7 @@ def main(argv: list[str] | None = None) -> int:
             command = [
                 sys.executable,
                 "-m",
-                "simple_scratchpad.cli",
+                "nodepad.cli",
                 "--root",
                 str(root),
                 *arguments,
@@ -483,7 +483,7 @@ def main(argv: list[str] | None = None) -> int:
                 )
             return result
 
-        run(["init", "--title", "Canary Scratchpad"])
+        run(["init", "--title", "Canary NodePad"])
         run(["doctor"])
         run(["reindex", "--check"])
         initialized = (root / "README.md").read_text(encoding="utf-8")
@@ -504,7 +504,7 @@ def main(argv: list[str] | None = None) -> int:
         run(["config", "set", "appearance.theme", '"dark"'])
         run(["config", "unset", "appearance.font_scale"])
         run(["config", "backup", "list"])
-        backup_name = next((root / ".scratchpad" / "config-backups").glob("scratchpad-*.toml")).name
+        backup_name = next((root / ".nodepad" / "config-backups").glob("nodepad-*.toml")).name
         run(["config", "backup", "restore", backup_name])
         run(["config", "edit"])
         run(["config", "validate"])
@@ -673,7 +673,7 @@ def main(argv: list[str] | None = None) -> int:
         # Exercise the public CLI's catalog-enabled path using a separate plan.
         # The destination is still the same disposable bare Git repository.
         from .promotion import PromotionService
-        from .application import ScratchpadApplication
+        from .application import NodePadApplication
 
         def remote_bytes(ref: str, relative: str) -> bytes:
             return subprocess.check_output(
@@ -704,15 +704,15 @@ def main(argv: list[str] | None = None) -> int:
             or "[Local First Notes](docs/notes/local-first-notes.md)" not in catalog_preview.stdout
         ):
             raise AssertionError("catalog CLI preview did not expose the combined changes")
-        plans = PromotionService(ScratchpadApplication(root))
+        plans = PromotionService(NodePadApplication(root))
         reviewed = plans.read(catalog_id)
         run(["promote", "submit", catalog_id], expected=1)
         # Refuse only the synthetic PR request, after the actual Git push.
-        environment["SCRATCHPAD_CANARY_FAIL_PR_CREATE"] = "1"
+        environment["NODEPAD_CANARY_FAIL_PR_CREATE"] = "1"
         try:
             interrupted = run(["promote", "submit", catalog_id, "--yes"], expected=1)
         finally:
-            environment.pop("SCRATCHPAD_CANARY_FAIL_PR_CREATE", None)
+            environment.pop("NODEPAD_CANARY_FAIL_PR_CREATE", None)
         pending = plans.read(catalog_id)
         if (
             "Publication incomplete" not in interrupted.stderr
@@ -799,7 +799,7 @@ def main(argv: list[str] | None = None) -> int:
             [
                 sys.executable,
                 "-m",
-                "simple_scratchpad.gui",
+                "nodepad.gui",
                 "--root",
                 str(root),
                 "--screenshot",
@@ -871,7 +871,7 @@ def main(argv: list[str] | None = None) -> int:
             .replace(microsecond=0)
             .isoformat()
             .replace("+00:00", "Z"),
-            "simple_scratchpad": __version__,
+            "nodepad": __version__,
             "python": platform.python_version(),
             "qt": qt_version,
             "platform": platform.system(),

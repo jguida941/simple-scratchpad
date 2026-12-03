@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate README screenshots from a disposable synthetic scratchpad."""
+"""Regenerate README screenshots from a disposable synthetic NodePad workspace."""
 
 from __future__ import annotations
 
@@ -38,11 +38,11 @@ ensure_gui_interpreter()
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from simple_scratchpad import CreateNoteRequest, ScratchpadRepository
-from simple_scratchpad.desktop_design import apply_desktop_theme
-from simple_scratchpad.gui import CaptureDialog, MainWindow
-from simple_scratchpad.models import GitHubDestination
-from simple_scratchpad.qt_dialogs import SettingsDialog
+from nodepad import CreateNoteRequest, NodePadRepository
+from nodepad.desktop_design import apply_desktop_theme
+from nodepad.gui import CaptureDialog, MainWindow
+from nodepad.models import GitHubDestination
+from nodepad.qt_dialogs import SettingsDialog
 
 
 class TerminalShot(QtWidgets.QWidget):
@@ -102,11 +102,11 @@ def trash_workflow_text(
         )
 
     return (
-        "$ scratchpad trash put ideas/capture-latency.md\n"
+        "$ nodepad trash put ideas/capture-latency.md\n"
         + stable(trashed)
-        + "\n$ scratchpad trash list\n"
+        + "\n$ nodepad trash list\n"
         + stable(listing)
-        + f"\n$ scratchpad trash restore {placeholder}\n"
+        + f"\n$ nodepad trash restore {placeholder}\n"
         + stable(restored)
     )
 
@@ -115,11 +115,11 @@ def main() -> int:
     output = ROOT / "docs" / "images"
     output.mkdir(parents=True, exist_ok=True)
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(["screenshot-generator"])
-    with tempfile.TemporaryDirectory(prefix="scratchpad-screenshots-") as raw:
-        demo = Path(raw) / "demo-scratchpad"
+    with tempfile.TemporaryDirectory(prefix="nodepad-screenshots-") as raw:
+        demo = Path(raw) / "demo-nodepad"
         demo.mkdir()
-        repo = ScratchpadRepository(demo)
-        repo.initialize("Demo Scratchpad")
+        repo = NodePadRepository(demo)
+        repo.initialize("Demo NodePad")
         repo.create(CreateNoteRequest("classes", "Control-flow Recovery", "## Lecture notes\n\nDominators reveal natural loops.\n\n- Identify leaders\n- Build basic blocks\n- Recover edges", "CS410"))
         repo.create(CreateNoteRequest("research", "Local-first Knowledge", "## Finding\n\nMarkdown stays canonical while the README is a replaceable view."))
         repo.create(
@@ -133,7 +133,7 @@ def main() -> int:
         window = MainWindow(repo)
         window.notes_tree.setCurrentItem(window.notes_tree.topLevelItem(0).child(0))
         window.note_tabs.setCurrentIndex(1)
-        window.statusBar().showMessage("3 notes • demo-scratchpad")
+        window.statusBar().showMessage("3 notes • demo-nodepad")
         save(window, output / "gui-overview.png", app, size=(1440, 900))
 
         compact_window = MainWindow(repo)
@@ -185,7 +185,7 @@ def main() -> int:
 
         def cli(*arguments: str, input_text: str | None = None) -> str:
             result = subprocess.run(
-                [sys.executable, "-m", "simple_scratchpad.cli", "--root", str(demo), *arguments],
+                [sys.executable, "-m", "nodepad.cli", "--root", str(demo), *arguments],
                 input=input_text,
                 text=True,
                 capture_output=True,
@@ -197,28 +197,28 @@ def main() -> int:
         interactive_input = "4\nCapture latency\ny\nFast capture keeps ideas alive.\n::end\n"
         interactive_output = cli("add", input_text=interactive_input)
         capture_text = (
-            "$ scratchpad add\n\nWhat are you adding?\n"
+            "$ nodepad add\n\nWhat are you adding?\n"
             "  1. Class note\n  2. Architecture/design\n  3. Research\n"
             "  4. Idea\n  5. Misc\n  6. Custom folder\n> 4\n"
             "Title: Capture latency\nAdd the note text now? [y/N]: y\n"
             "Paste note text below.\nEnter a line containing only ::end when finished.\n\n"
             "Fast capture keeps ideas alive.\n::end\n" + interactive_output
         )
-        save(TerminalShot("Interactive capture — demo-scratchpad", capture_text), output / "cli-capture.png", app)
+        save(TerminalShot("Interactive capture | demo-nodepad", capture_text), output / "cli-capture.png", app)
 
         workflow = (
-            "$ scratchpad list\n" + cli("list") + "\n"
-            "$ scratchpad search canonical\n" + cli("search", "canonical") + "\n"
-            "$ scratchpad doctor\n" + cli("doctor")
+            "$ nodepad list\n" + cli("list") + "\n"
+            "$ nodepad search canonical\n" + cli("search", "canonical") + "\n"
+            "$ nodepad doctor\n" + cli("doctor")
         )
-        save(TerminalShot("List, search, and doctor — demo-scratchpad", workflow), output / "cli-workflow.png", app)
+        save(TerminalShot("List, search, and doctor | demo-nodepad", workflow), output / "cli-workflow.png", app)
 
         trashed = cli("trash", "put", "ideas/capture-latency.md")
         entry_id = trashed.strip().rsplit(" ", 1)[-1]
         trash_listing = cli("trash", "list")
         restored = cli("trash", "restore", entry_id)
         trash_workflow = trash_workflow_text(trashed, trash_listing, restored, entry_id)
-        save(TerminalShot("Recoverable trash — demo-scratchpad", trash_workflow), output / "cli-trash-restore.png", app)
+        save(TerminalShot("Recoverable trash | demo-nodepad", trash_workflow), output / "cli-trash-restore.png", app)
     print(f"Wrote nine synthetic screenshots to {output.relative_to(ROOT)}")
     return 0
 

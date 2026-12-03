@@ -14,8 +14,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6 import QtCore, QtGui, QtTest, QtWidgets
 
-from simple_scratchpad import CreateNoteRequest, ScratchpadRepository
-from simple_scratchpad.desktop_design import (
+from nodepad import CreateNoteRequest, NodePadRepository
+from nodepad.desktop_design import (
     ACTION_CONTROL_HEIGHT,
     MIDNIGHT,
     PAPER,
@@ -23,10 +23,10 @@ from simple_scratchpad.desktop_design import (
     generate_stylesheet,
     palette_for_theme,
 )
-from simple_scratchpad.gui import MainWindow
-from simple_scratchpad.models import GitHubDestination, PromotionFile, PromotionPlan
-from simple_scratchpad.qt_dialogs import CaptureDialog, SettingsDialog
-from simple_scratchpad.qt_help import HelpPage
+from nodepad.gui import MainWindow
+from nodepad.models import GitHubDestination, PromotionFile, PromotionPlan
+from nodepad.qt_dialogs import CaptureDialog, SettingsDialog
+from nodepad.qt_help import HelpPage
 
 
 def _native_region_probe(window: QtWidgets.QMainWindow) -> tuple[bool, ...]:
@@ -96,12 +96,12 @@ def test_native_region_probe_accepts_a_valid_qt_control(qtbot) -> None:
 
 
 @pytest.mark.gui
-def test_scratchpad_rejects_the_dock_heavy_editor_screenshot_layout(qtbot, tmp_path) -> None:
+def test_nodepad_rejects_the_dock_heavy_editor_screenshot_layout(qtbot, tmp_path) -> None:
     """The note is the default dominant surface, not one equal pane."""
 
     workspace = tmp_path / "desktop-contract"
     workspace.mkdir()
-    repository = ScratchpadRepository(workspace)
+    repository = NodePadRepository(workspace)
     repository.initialize("Desktop contract")
     repository.create(CreateNoteRequest("ideas", "Readable editor", "A full-height writing surface."))
     window = MainWindow(repository)
@@ -183,7 +183,7 @@ def test_toolbar_remains_complete_with_wider_platform_font_metrics(
     try:
         workspace = tmp_path / "toolbar-font-control"
         workspace.mkdir()
-        repository = ScratchpadRepository(workspace)
+        repository = NodePadRepository(workspace)
         repository.initialize("Toolbar font control")
         repository.create(CreateNoteRequest("ideas", "Readable editor", "Body"))
         window = MainWindow(repository)
@@ -223,7 +223,7 @@ def test_toolbar_remains_complete_with_wider_platform_font_metrics(
 def test_document_boundaries_and_popup_surfaces_remain_visible_at_rest(
     qtbot, qapp, tmp_path, preference, theme
 ) -> None:
-    repository = ScratchpadRepository(tmp_path)
+    repository = NodePadRepository(tmp_path)
     repository.initialize("Visible surfaces")
     repository.projection_manager.config.set("appearance.theme", f'"{preference}"')
     repository.create(CreateNoteRequest("ideas", "Bounded note", "Readable"))
@@ -247,7 +247,7 @@ def test_buttons_and_badges_share_the_compact_desktop_control_rhythm(
 ) -> None:
     """Primary emphasis comes from color and weight, not oversized geometry."""
 
-    repository = ScratchpadRepository(tmp_path)
+    repository = NodePadRepository(tmp_path)
     repository.initialize("Compact controls")
     repository.create(CreateNoteRequest("ideas", "Bounded controls", "Readable"))
     window = MainWindow(repository)
@@ -303,7 +303,7 @@ def test_primary_disabled_state_and_note_badge_share_theme_tokens(theme) -> None
 def test_settings_tabs_and_tables_use_explicit_theme_surfaces(
     qtbot, qapp, tmp_path, preference, theme
 ) -> None:
-    repository = ScratchpadRepository(tmp_path)
+    repository = NodePadRepository(tmp_path)
     repository.initialize("Settings surfaces")
     repository.projection_manager.config.set("appearance.theme", f'"{preference}"')
     apply_desktop_theme(qapp, preference, 1.0)
@@ -337,7 +337,7 @@ def test_settings_tabs_and_tables_use_explicit_theme_surfaces(
 def test_settings_use_one_flat_row_of_task_pages_not_nested_tabs(
     qtbot, tmp_path
 ) -> None:
-    repository = ScratchpadRepository(tmp_path)
+    repository = NodePadRepository(tmp_path)
     repository.initialize("Task settings")
     dialog = SettingsDialog(repository.projection_manager.config)
     qtbot.addWidget(dialog)
@@ -362,7 +362,7 @@ def test_settings_use_one_flat_row_of_task_pages_not_nested_tabs(
 def test_editor_text_scale_does_not_resize_the_desktop_chrome(
     qtbot, qapp, tmp_path
 ) -> None:
-    repository = ScratchpadRepository(tmp_path)
+    repository = NodePadRepository(tmp_path)
     repository.initialize("Independent type scale")
     repository.projection_manager.config.set("appearance.font_scale", "2.0")
     window = MainWindow(repository)
@@ -388,7 +388,7 @@ def test_editor_text_scale_does_not_resize_the_desktop_chrome(
 def test_github_workflow_uses_quiet_gutter_and_compact_prepare_action(
     qtbot, qapp, tmp_path
 ) -> None:
-    repository = ScratchpadRepository(tmp_path)
+    repository = NodePadRepository(tmp_path)
     repository.initialize("Compact GitHub")
     repository.create(CreateNoteRequest("ideas", "Send me", "Body"))
     window = MainWindow(repository)
@@ -418,7 +418,7 @@ def test_github_workflow_uses_quiet_gutter_and_compact_prepare_action(
 def test_getting_started_restores_the_library_as_its_visible_return_path(
     qtbot, tmp_path
 ) -> None:
-    repository = ScratchpadRepository(tmp_path)
+    repository = NodePadRepository(tmp_path)
     repository.initialize("Return path")
     repository.create(CreateNoteRequest("ideas", "Return here", "Readable"))
     window = MainWindow(repository)
@@ -445,7 +445,7 @@ def test_getting_started_restores_the_library_as_its_visible_return_path(
 def test_collapsed_library_has_a_direct_toolbar_restore_path(qtbot, tmp_path) -> None:
     """A zero-width splitter pane must not strand navigation off-screen."""
 
-    repository = ScratchpadRepository(tmp_path)
+    repository = NodePadRepository(tmp_path)
     repository.initialize("Recoverable library")
     repository.create(CreateNoteRequest("ideas", "Bring it back", "Readable"))
     window = MainWindow(repository)
@@ -477,7 +477,7 @@ def test_collapsed_library_has_a_direct_toolbar_restore_path(qtbot, tmp_path) ->
 def test_toolbar_search_and_unified_library_reject_the_redundant_notes_column(
     qtbot, tmp_path
 ) -> None:
-    repository = ScratchpadRepository(tmp_path)
+    repository = NodePadRepository(tmp_path)
     repository.initialize("Unified library")
     first = repository.create(
         CreateNoteRequest("ideas", "One place", "Searchable content")
@@ -508,7 +508,7 @@ def test_toolbar_search_and_unified_library_reject_the_redundant_notes_column(
 def test_toolbar_actions_work_across_views_and_state_their_note_context(
     qtbot, tmp_path
 ) -> None:
-    repository = ScratchpadRepository(tmp_path)
+    repository = NodePadRepository(tmp_path)
     repository.initialize("Toolbar behavior")
     repository.create(CreateNoteRequest("ideas", "Find from GitHub", "Needle"))
     window = MainWindow(repository)
@@ -559,7 +559,7 @@ def test_toolbar_actions_work_across_views_and_state_their_note_context(
 def test_saving_a_github_destination_opens_the_send_workflow(
     qtbot, tmp_path, monkeypatch
 ) -> None:
-    repository = ScratchpadRepository(tmp_path)
+    repository = NodePadRepository(tmp_path)
     repository.initialize("Destination handoff")
     repository.projection_manager.config.add_destination(
         GitHubDestination("course", "owner/course", "docs/notes", "main")
@@ -584,7 +584,7 @@ def test_saving_a_github_destination_opens_the_send_workflow(
             return "course"
 
     monkeypatch.setattr(
-        "simple_scratchpad.qt_workbench.SettingsDialog", AcceptedSettings
+        "nodepad.qt_workbench.SettingsDialog", AcceptedSettings
     )
 
     window.settings()
@@ -597,7 +597,7 @@ def test_saving_a_github_destination_opens_the_send_workflow(
 def test_dirty_state_is_named_in_footer_without_mutating_the_write_tab(
     qtbot, tmp_path
 ) -> None:
-    repository = ScratchpadRepository(tmp_path)
+    repository = NodePadRepository(tmp_path)
     repository.initialize("Named dirty state")
     repository.create(CreateNoteRequest("ideas", "Visible state", "Body"))
     window = MainWindow(repository)
@@ -616,7 +616,7 @@ def test_dirty_state_is_named_in_footer_without_mutating_the_write_tab(
 def test_library_views_and_files_use_a_persisted_vertical_splitter(
     qtbot, tmp_path
 ) -> None:
-    repository = ScratchpadRepository(tmp_path)
+    repository = NodePadRepository(tmp_path)
     repository.initialize("Adjustable Library")
     for index in range(8):
         repository.create(
@@ -697,7 +697,7 @@ def test_dark_theme_covers_help_capture_and_native_viewports(qtbot, qapp) -> Non
 def test_document_tabs_do_not_paint_a_native_light_base_across_dark_editor(
     qtbot, qapp, tmp_path
 ) -> None:
-    repository = ScratchpadRepository(tmp_path)
+    repository = NodePadRepository(tmp_path)
     repository.initialize("Dark editor")
     repository.projection_manager.config.set("appearance.theme", "dark")
     repository.create(CreateNoteRequest("ideas", "Dark note", "Readable"))
@@ -713,7 +713,7 @@ def test_document_tabs_do_not_paint_a_native_light_base_across_dark_editor(
 
 @pytest.mark.gui
 def test_github_view_explains_empty_and_multiple_destination_states(qtbot, tmp_path) -> None:
-    repository = ScratchpadRepository(tmp_path)
+    repository = NodePadRepository(tmp_path)
     repository.initialize("GitHub workflow")
     first = repository.create(CreateNoteRequest("ideas", "First note", "One"))
     repository.create(CreateNoteRequest("research", "Second note", "Two"))
@@ -821,7 +821,7 @@ def test_github_view_explains_empty_and_multiple_destination_states(qtbot, tmp_p
 def test_welcome_text_is_fully_visible_at_current_font_and_width(
     qtbot, qapp, tmp_path, interface_scale, window_width
 ):
-    repository = ScratchpadRepository(tmp_path)
+    repository = NodePadRepository(tmp_path)
     repository.initialize("Empty welcome layout")
     repository.projection_manager.config.set("appearance.interface_scale", str(interface_scale))
     window = MainWindow(repository)
@@ -857,9 +857,9 @@ def test_welcome_text_is_fully_visible_at_current_font_and_width(
 
 @pytest.mark.parametrize("scale", [1.0, 1.5])
 def test_long_workspace_name_is_elided_without_clipping_local_status(qtbot, qapp, tmp_path, scale):
-    workspace = tmp_path / ("simple-scratchpad-" + "very-long-workspace-name-" * 3)
+    workspace = tmp_path / ("nodepad-" + "very-long-workspace-name-" * 3)
     workspace.mkdir()
-    repo = ScratchpadRepository(workspace)
+    repo = NodePadRepository(workspace)
     repo.initialize("Sidebar")
     repo.projection_manager.config.set("appearance.interface_scale", str(scale))
     window = MainWindow(repo)
@@ -880,7 +880,7 @@ def test_long_workspace_name_is_elided_without_clipping_local_status(qtbot, qapp
 
 
 def test_workspace_controls_keep_mode_order_and_valid_default(qtbot, tmp_path):
-    repo = ScratchpadRepository(tmp_path)
+    repo = NodePadRepository(tmp_path)
     repo.initialize("Workspace preferences")
     dialog = SettingsDialog(repo.projection_manager.config)
     qtbot.addWidget(dialog)
@@ -895,12 +895,12 @@ def test_workspace_controls_keep_mode_order_and_valid_default(qtbot, tmp_path):
 
 
 def test_all_files_and_notes_are_distinct_filters(qtbot, tmp_path):
-    from simple_scratchpad.application import ScratchpadApplication
-    from simple_scratchpad.models import ArtifactDraft, ArtifactKind
+    from nodepad.application import NodePadApplication
+    from nodepad.models import ArtifactDraft, ArtifactKind
 
-    repo = ScratchpadRepository(tmp_path)
+    repo = NodePadRepository(tmp_path)
     repo.initialize("All files")
-    app = ScratchpadApplication(repo)
+    app = NodePadApplication(repo)
     app.create(ArtifactDraft("ideas", "Ordinary note", "Body"))
     app.create(ArtifactDraft("tasks", "A task", "Body", kind=ArtifactKind.TASK))
     app.create(ArtifactDraft("research", "Research entry", "Body", kind=ArtifactKind.RESEARCH))
@@ -922,7 +922,7 @@ def test_all_files_and_notes_are_distinct_filters(qtbot, tmp_path):
 def test_toolbar_icons_use_resolved_theme_before_first_show_and_after_settings(
     qtbot, qapp, tmp_path, monkeypatch, preference, expected, stale
 ):
-    repository = ScratchpadRepository(tmp_path)
+    repository = NodePadRepository(tmp_path)
     repository.initialize("Toolbar startup appearance")
     repository.projection_manager.config.set("appearance.theme", f'"{preference}"')
     # Reproduce a native window retaining the opposite palette during startup.
@@ -985,12 +985,12 @@ def test_toolbar_icons_use_resolved_theme_before_first_show_and_after_settings(
 
 
 def test_configured_default_view_wins_over_last_used_and_legacy_layout(qtbot, tmp_path):
-    from simple_scratchpad.application import ScratchpadApplication
-    from simple_scratchpad.models import ArtifactDraft, ArtifactKind
+    from nodepad.application import NodePadApplication
+    from nodepad.models import ArtifactDraft, ArtifactKind
 
-    repo = ScratchpadRepository(tmp_path)
+    repo = NodePadRepository(tmp_path)
     repo.initialize("Startup view")
-    app = ScratchpadApplication(repo)
+    app = NodePadApplication(repo)
     app.create(ArtifactDraft("ideas", "Ordinary note", "Body"))
     app.create(ArtifactDraft("research", "Research entry", "Body", kind=ArtifactKind.RESEARCH))
     dialog = SettingsDialog(repo.projection_manager.config)

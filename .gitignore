@@ -1,10 +1,10 @@
 .venv/
 .venv.quarantine-*/
-.scratchpad/*
-!.scratchpad/meta/
-!.scratchpad/promotions/
-!.scratchpad/meta/*.toml
-!.scratchpad/promotions/**/manifest.toml
+.nodepad/*
+!.nodepad/meta/
+!.nodepad/promotions/
+!.nodepad/meta/*.toml
+!.nodepad/promotions/**/manifest.toml
 __pycache__/
 *.py[cod]
 .pytest_cache/

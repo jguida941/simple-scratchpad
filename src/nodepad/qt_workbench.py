@@ -1,4 +1,4 @@
-"""Native Simple Scratchpad window backed only by shared application services."""
+"""Native NodePad window backed only by shared application services."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ from pathlib import Path
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from . import __version__
-from .application import ContentConflict, ScratchpadApplication
-from .core import NoteRecord, ScratchpadRepository
+from .application import ContentConflict, NodePadApplication
+from .core import NoteRecord, NodePadRepository
 from .desktop_design import (
     INSPECTOR_WIDTH,
     LIBRARY_WIDTH,
@@ -42,20 +42,20 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def __init__(
         self,
-        repository: ScratchpadRepository | ScratchpadApplication,
+        repository: NodePadRepository | NodePadApplication,
         *,
         settings: QtCore.QSettings | None = None,
     ) -> None:
         super().__init__()
         self.application = (
             repository
-            if isinstance(repository, ScratchpadApplication)
-            else ScratchpadApplication(repository)
+            if isinstance(repository, NodePadApplication)
+            else NodePadApplication(repository)
         )
         self.repository = self.application.repository
         self.promotions = PromotionService(self.application)
         self.github = GitHubApiClient()
-        state_path = self.repository.root / ".scratchpad" / "desktop-state.ini"
+        state_path = self.repository.root / ".nodepad" / "desktop-state.ini"
         state_path.parent.mkdir(parents=True, exist_ok=True)
         self.settings_store = settings or QtCore.QSettings(
             str(state_path),
@@ -69,8 +69,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self._promotion_id: str | None = None
         self._navigation_guard = False
 
-        self.setWindowTitle(f"Simple Scratchpad {__version__} — {self.repository.root.name}")
-        self.setObjectName("scratchpadWindow")
+        self.setWindowTitle(f"NodePad {__version__} — {self.repository.root.name}")
+        self.setObjectName("nodepadWindow")
         self.setProperty("archetype", "writing-workbench")
         self.setMinimumSize(WINDOW_MIN_WIDTH, WINDOW_MIN_HEIGHT)
         self.resize(WINDOW_DEFAULT_WIDTH, WINDOW_DEFAULT_HEIGHT)
@@ -172,7 +172,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         shell = QtWidgets.QWidget()
         shell.setObjectName("workspaceShell")
-        shell.setAccessibleName("Scratchpad workspace")
+        shell.setAccessibleName("NodePad workspace")
         shell_layout = QtWidgets.QVBoxLayout(shell)
         shell_layout.setContentsMargins(0, 0, 0, 0)
         shell_layout.setSpacing(0)
@@ -917,7 +917,7 @@ class MainWindow(QtWidgets.QMainWindow):
         )
         if not text:
             text = "OK: catalogs, metadata, managed paths, and Trash are consistent."
-        QtWidgets.QMessageBox.information(self, "Scratchpad Doctor", text)
+        QtWidgets.QMessageBox.information(self, "NodePad Doctor", text)
 
     def settings(self, _checked=False, *, focus_github: bool = False) -> None:
         dialog = SettingsDialog(

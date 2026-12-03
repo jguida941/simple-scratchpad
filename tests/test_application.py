@@ -4,16 +4,16 @@ import hashlib
 from pathlib import Path
 import pytest
 
-from simple_scratchpad.application import ContentConflict, MetadataUpdateError, ScratchpadApplication
-from simple_scratchpad.configuration import ConfigStore, ConfigurationError
-from simple_scratchpad.models import ArtifactDraft, ArtifactKind, GitHubDestination, Projection
-from simple_scratchpad.promotion import PromotionError, PromotionService
-from simple_scratchpad.toml_codec import dumps, loads
+from nodepad.application import ContentConflict, MetadataUpdateError, NodePadApplication
+from nodepad.configuration import ConfigStore, ConfigurationError
+from nodepad.models import ArtifactDraft, ArtifactKind, GitHubDestination, Projection
+from nodepad.promotion import PromotionError, PromotionService
+from nodepad.toml_codec import dumps, loads
 
 
-def initialized_application(tmp_path: Path, preset: str = "personal") -> ScratchpadApplication:
-    application = ScratchpadApplication(tmp_path)
-    application.initialize("Test Scratchpad", preset=preset)
+def initialized_application(tmp_path: Path, preset: str = "personal") -> NodePadApplication:
+    application = NodePadApplication(tmp_path)
+    application.initialize("Test NodePad", preset=preset)
     return application
 
 

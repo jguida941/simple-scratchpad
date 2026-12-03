@@ -1,4 +1,4 @@
-"""In-app onboarding and help for the native Scratchpad interface."""
+"""In-app onboarding and help for the native NodePad interface."""
 
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ class HelpPage(QtWidgets.QWidget):
         layout.setContentsMargins(32, 24, 32, 32)
         layout.setSpacing(24)
 
-        eyebrow = QtWidgets.QLabel("SIMPLE SCRATCHPAD")
+        eyebrow = QtWidgets.QLabel("NODEPAD")
         eyebrow.setProperty("role", "eyebrow")
         title = QtWidgets.QLabel("Getting Started")
         title.setProperty("role", "helpTitle")
@@ -86,7 +86,7 @@ class HelpPage(QtWidgets.QWidget):
         layout.addWidget(self._section("2. Modes and portable source", (
             "Notes are flexible. Tasks add priority and due date. Code adds language and source. "
             "Research adds a question and related project. Markdown and plain text remain readable "
-            "without Simple Scratchpad.",
+            "without NodePad.",
         )))
         layout.addWidget(self._section("3. Save, Trash, and recovery", (
             "Save detects outside changes before overwriting. Move to Trash is recoverable and Trash "
@@ -95,13 +95,13 @@ class HelpPage(QtWidgets.QWidget):
         )))
         layout.addWidget(self._section("4. Catalogs and GitHub", (
             "Catalog projections can build one INDEX.md, project indexes, or a small README summary. "
-            "Scratchpad changes only its marker blocks. GitHub promotions prepare an exact diff first "
+            "NodePad changes only its marker blocks. GitHub promotions prepare an exact diff first "
             "and create a draft pull request only after separate confirmation; source stays here.",
         )))
         layout.addWidget(self._section("5. Workspace roots and privacy", (
             "The selected folder is the workspace root. Files, metadata, Trash, and configuration are "
             "local. The web interface binds to this computer only. Credentials do not belong in "
-            "scratchpad.toml.",
+            "nodepad.toml.",
         )))
 
         shortcuts = QtWidgets.QGroupBox("Keyboard shortcuts")
@@ -143,9 +143,9 @@ class AboutDialog(QtWidgets.QMessageBox):
 
     def __init__(self, qt_version: str, parent=None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("About Simple Scratchpad")
+        self.setWindowTitle("About NodePad")
         self.setIcon(QtWidgets.QMessageBox.Information)
-        self.setText(f"Simple Scratchpad {__version__}")
+        self.setText(f"NodePad {__version__}")
         self.setInformativeText(
             "A local-first workspace for portable notes, tasks, code, and research.\n\n"
             f"Python {platform.python_version()} • Qt {qt_version}"

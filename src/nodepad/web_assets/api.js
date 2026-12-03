@@ -13,7 +13,7 @@ export class ApiClient {
 
     async request(path, options = {}) {
         const headers = new Headers(options.headers || {});
-        headers.set('x-scratchpad-token', this.token);
+        headers.set('x-nodepad-token', this.token);
 
         const response = await fetch(path, {
             ...options,
@@ -21,7 +21,7 @@ export class ApiClient {
         });
 
         if (!response.ok) {
-            let message = response.statusText || 'Scratchpad request failed';
+            let message = response.statusText || 'NodePad request failed';
 
             try {
                 const payload = await response.json();

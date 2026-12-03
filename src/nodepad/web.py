@@ -14,10 +14,10 @@ try:
     from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response
     from starlette.routing import Route
 except ImportError as exc:  # pragma: no cover - base-wheel contract
-    raise RuntimeError("The web app requires the 'web' extra: pip install 'simple-scratchpad[web]'") from exc
+    raise RuntimeError("The web app requires the 'web' extra: python run.py install --web-only") from exc
 
 from . import __version__
-from .application import ContentConflict, ScratchpadApplication
+from .application import ContentConflict, NodePadApplication
 from .desktop_commands import SHORTCUT_COMMANDS
 from .mode_catalog import available_mode_options, navigation_definitions
 from .models import ArtifactDraft, ArtifactKind, GitHubDestination, Projection
@@ -44,7 +44,7 @@ def _artifact_json(item) -> dict[str, Any]:
 
 
 def create_web_app(root: str | Path) -> Starlette:
-    application = ScratchpadApplication(root)
+    application = NodePadApplication(root)
     if application.config.path.exists() or application.repository.readme.exists():
         application.repository.initialize()
     else:
@@ -88,7 +88,7 @@ def create_web_app(root: str | Path) -> Starlette:
 
     async def homepage(_request: Request) -> Response:
         template = (ASSETS / "index.html").read_text(encoding="utf-8")
-        return HTMLResponse(template.replace("__SCRATCHPAD_TOKEN__", token))
+        return HTMLResponse(template.replace("__NODEPAD_TOKEN__", token))
 
     async def asset(request: Request) -> Response:
         name = request.path_params["name"]
@@ -204,7 +204,7 @@ def create_web_app(root: str | Path) -> Starlette:
                     str(item["id"]),
                     Path(str(item["target"])),
                     str(item.get("style", "full")),
-                    str(item.get("title", "Scratchpad Index")),
+                    str(item.get("title", "NodePad Index")),
                     tuple(ArtifactKind.parse(str(kind)) for kind in item.get("kinds", [])),
                     tuple(str(tag) for tag in item.get("tags", [])),
                 )
@@ -292,8 +292,8 @@ def create_web_app(root: str | Path) -> Starlette:
     async def local_security(request: Request, call_next):
         client_host = request.client.host if request.client else "127.0.0.1"
         if client_host not in {"127.0.0.1", "::1", "testclient"}:
-            return JSONResponse({"error": "Scratchpad Web accepts loopback clients only"}, status_code=403)
-        if request.method not in {"GET", "HEAD", "OPTIONS"} and request.headers.get("x-scratchpad-token") != token:
+            return JSONResponse({"error": "NodePad Web accepts loopback clients only"}, status_code=403)
+        if request.method not in {"GET", "HEAD", "OPTIONS"} and request.headers.get("x-nodepad-token") != token:
             return JSONResponse({"error": "missing or invalid request token"}, status_code=403)
         try:
             return await call_next(request)
@@ -303,13 +303,13 @@ def create_web_app(root: str | Path) -> Starlette:
 
     app.add_middleware(BaseHTTPMiddleware, dispatch=local_security)
 
-    app.state.scratchpad_token = token
-    app.state.scratchpad = application
+    app.state.nodepad_token = token
+    app.state.nodepad = application
     return app
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Simple Scratchpad local web interface")
+    parser = argparse.ArgumentParser(description="NodePad local web interface")
     parser.add_argument("--root")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--version", action="version", version=__version__)
@@ -322,7 +322,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         import uvicorn
     except ImportError as exc:  # pragma: no cover
-        raise RuntimeError("The web app requires the 'web' extra: pip install 'simple-scratchpad[web]'") from exc
+        raise RuntimeError("The web app requires the 'web' extra: python run.py install --web-only") from exc
     uvicorn.run(create_web_app(root), host="127.0.0.1", port=args.port)
     return 0
 

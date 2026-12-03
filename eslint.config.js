@@ -3,7 +3,7 @@ import eslint from '@eslint/js';
 export default [
     eslint.configs.recommended,
     {
-        files: ['src/simple_scratchpad/web_assets/*.js'],
+        files: ['src/nodepad/web_assets/*.js'],
         languageOptions: {
             ecmaVersion: 'latest',
             sourceType: 'module',

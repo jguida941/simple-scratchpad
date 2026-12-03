@@ -61,7 +61,7 @@ def catalog_bytes(
     """Discover the destination's own notes and preserve the catalog owner's bytes."""
     if destination.catalog_path is None:
         raise CatalogError("destination catalog is not configured")
-    spec = Projection(destination.catalog_marker, Path(destination.catalog_path), title="Scratchpad Index")
+    spec = Projection(destination.catalog_marker, Path(destination.catalog_path), title="NodePad Index")
     target = checkout_path(root, spec.target)
     before = target.read_bytes().decode("utf-8") if target.exists() else ""
     start_marker, end_marker = markers(spec)
@@ -69,8 +69,8 @@ def catalog_bytes(
     relevant = [
         line.strip() for line in before.splitlines()
         if (
-            ("SCRATCHPAD_PROJECTION_" in line and spec.id in line)
-            or (spec.id == "legacy-readme" and "SCRATCHPAD_INDEX_" in line)
+            ("NODEPAD_PROJECTION_" in line and spec.id in line)
+            or (spec.id == "legacy-readme" and "NODEPAD_INDEX_" in line)
         )
     ]
     if any(line not in {start_marker, end_marker} for line in relevant):
@@ -82,7 +82,7 @@ def catalog_bytes(
         if start_marker not in relevant or end_marker not in relevant:
             raise CatalogError("catalog markers must appear on separate lines")
         owned = before[start + len(start_marker):end]
-        if re.search(r"SCRATCHPAD_(?:PROJECTION|INDEX)_(?:START|END)", owned):
+        if re.search(r"NODEPAD_(?:PROJECTION|INDEX)_(?:START|END)", owned):
             raise CatalogError("overlapping destination catalog markers")
 
     scope = checkout_path(root, Path(destination.directory), directory=True)
@@ -120,7 +120,7 @@ def catalog_bytes(
                 verify_existing(relative)
             text = path.read_bytes().decode("utf-8")
             # Existing generated catalogs are not source notes.
-            if re.search(r"SCRATCHPAD_(?:PROJECTION|INDEX)_(?:START|END)", text):
+            if re.search(r"NODEPAD_(?:PROJECTION|INDEX)_(?:START|END)", text):
                 continue
             heading = re.search(r"^#\s+(.+?)\s*$", text, flags=re.MULTILINE)
             title = heading.group(1).strip() if heading else display_name(path.stem)

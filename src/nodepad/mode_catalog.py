@@ -1,4 +1,4 @@
-"""Shared presentation vocabulary for configured Scratchpad modes.
+"""Shared presentation vocabulary for configured NodePad modes.
 
 Storage continues to use :class:`ArtifactKind`.  This module owns the small
 projection needed by both graphical adapters: human labels, destination views,

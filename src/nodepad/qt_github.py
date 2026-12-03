@@ -94,13 +94,13 @@ class GitHubDestinationDialog(QtWidgets.QDialog):
         self.catalog_path = QtWidgets.QLineEdit((initial.catalog_path or "") if initial else "")
         self.catalog_path.setObjectName("githubCatalogPath")
         self.catalog_path.setPlaceholderText("README.md or docs/INDEX.md (optional)")
-        self.catalog_marker = QtWidgets.QLineEdit(initial.catalog_marker if initial else "scratchpad")
+        self.catalog_marker = QtWidgets.QLineEdit(initial.catalog_marker if initial else "nodepad")
         self.catalog_marker.setObjectName("githubCatalogMarker")
         self.catalog_marker.setToolTip(
-            "Identifies the section of the catalog Scratchpad is allowed to update. "
+            "Identifies the section of the catalog NodePad is allowed to update. "
             "It is not a note category."
         )
-        self.use_existing_readme_index = QtWidgets.QPushButton("Use existing Scratchpad README index")
+        self.use_existing_readme_index = QtWidgets.QPushButton("Use existing NodePad README index")
         self.use_existing_readme_index.setObjectName("githubLegacyReadmeIndex")
         self.use_existing_readme_index.clicked.connect(self._use_existing_readme_index)
         self.catalog_format = QtWidgets.QComboBox()
@@ -383,7 +383,7 @@ class GitHubDestinationDialog(QtWidgets.QDialog):
             str(self.directory.currentData() or ""),
             self.branch.currentText().strip(),
             catalog_path=self.catalog_path.text().strip() or None,
-            catalog_marker=self.catalog_marker.text().strip() if self.catalog_path.text().strip() else "scratchpad",
+            catalog_marker=self.catalog_marker.text().strip() if self.catalog_path.text().strip() else "nodepad",
             catalog_create=self.catalog_create.isChecked(),
             catalog_format=str(self.catalog_format.currentData()) if self.catalog_path.text().strip() else "both",
             catalog_preserve_categories=self.catalog_preserve_categories.isChecked(),

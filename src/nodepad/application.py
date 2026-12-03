@@ -1,4 +1,4 @@
-"""Frontend-neutral application services for Simple Scratchpad."""
+"""Frontend-neutral application services for NodePad."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import shutil
 from typing import Any, Iterable
 
 from .configuration import ConfigStore
-from .core import CreateNoteRequest, Diagnostic, NoteRecord, ScratchpadRepository, one_line
+from .core import CreateNoteRequest, Diagnostic, NoteRecord, NodePadRepository, one_line
 from .metadata import MetadataStore
 from .models import ArtifactDraft, ArtifactKind, ArtifactRecord
 from .toml_codec import loads
@@ -24,7 +24,7 @@ class MetadataUpdateError(RuntimeError):
     """Content is safe, but its optional structured metadata needs repair."""
 
 
-class ScratchpadApplication:
+class NodePadApplication:
     """One use-case surface shared by terminal, Qt, and browser adapters.
 
     The compatibility repository remains available as ``repository``.  New
@@ -32,8 +32,8 @@ class ScratchpadApplication:
     and projection behavior cannot drift between adapters.
     """
 
-    def __init__(self, root: str | Path | ScratchpadRepository) -> None:
-        self.repository = root if isinstance(root, ScratchpadRepository) else ScratchpadRepository(root)
+    def __init__(self, root: str | Path | NodePadRepository) -> None:
+        self.repository = root if isinstance(root, NodePadRepository) else NodePadRepository(root)
         self.root = self.repository.root
         self.config = ConfigStore(self.root)
         self.metadata = MetadataStore(self.root)
@@ -248,7 +248,7 @@ class ScratchpadApplication:
         fields = dict(artifact.fields)
         attachments = list(fields.get("attachments", []))
         if copy:
-            target = self.root / ".scratchpad" / "attachments" / artifact.id / source_path.name
+            target = self.root / ".nodepad" / "attachments" / artifact.id / source_path.name
             if target.exists():
                 raise FileExistsError(f"attachment already exists: {source_path.name}")
             target.parent.mkdir(parents=True, exist_ok=True)
