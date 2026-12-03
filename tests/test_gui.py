@@ -569,10 +569,14 @@ def test_qt_resume_reopens_saved_preview_after_process_restart(qtbot, tmp_path, 
 
     remote, service, saved = pushed_plan(tmp_path)
     pushes = push_count(remote)
+    config = service.application.config
+    config.add_destination(GitHubDestination("other", "owner/other", "elsewhere", "main"))
     window = MainWindow(service.application.repository)
     qtbot.addWidget(window)
     window.promotions.runner = remote
     window.activate_view("promotions")
+    window.promotion_destination.setCurrentIndex(window.promotion_destination.findData("other"))
+    assert window.promotion_destination.currentData() == "other"
     assert not window.promotion_panel.recover_button.isHidden()
 
     monkeypatch.setattr(
@@ -584,6 +588,19 @@ def test_qt_resume_reopens_saved_preview_after_process_restart(qtbot, tmp_path, 
     assert window.promotion_preview.toPlainText() == service.reviewed_preview(saved.id)
     assert "Incomplete publication (pushed)" in window.promotion_panel.preview_state.text()
     assert window.submit_promotion_button.text().startswith("Resume")
+    panel = window.promotion_panel
+    assert panel.setup_pages.currentWidget() is panel.saved_setup
+    assert saved.destination.repository in panel.saved_details.text()
+    assert "owner/other" not in panel.saved_details.text()
+    assert [panel.saved_files.item(i).text() for i in range(panel.saved_files.count())] == [
+        item.target_path.as_posix() for item in saved.files
+    ]
+    panel.new_publication_button.click()
+    assert panel.setup_pages.currentIndex() == 0
+    assert window.promotion_destination.currentData() == "other"
+    assert not window.submit_promotion_button.isEnabled()
+    panel.recover_button.click()
+    assert window._promotion_id == saved.id
 
     messages = []
 
@@ -595,6 +612,8 @@ def test_qt_resume_reopens_saved_preview_after_process_restart(qtbot, tmp_path, 
     monkeypatch.setattr(window, "_error", lambda title, message: pytest.fail(f"{title}: {message}"))
     window.submit_promotion()
     assert saved.publication_commit in messages[0]
+    assert saved.destination.repository in messages[0]
+    assert "owner/other" not in messages[0]
     submitted = window.promotions.read(saved.id)
     assert submitted.state == "submitted"
     assert submitted.publication_commit == saved.publication_commit

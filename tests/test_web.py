@@ -449,7 +449,22 @@ def test_web_reopens_and_resumes_a_pushed_publication_after_restart(tmp_path, mo
     assert pending["branch"] == saved.branch
     assert pending["commit"] == saved.publication_commit
 
+    # The current settings are not the authority for an already pushed plan.
+    from simple_scratchpad.models import GitHubDestination
+
+    service.application.config.remove_destination(saved.destination.name)
+    service.application.config.add_destination(
+        GitHubDestination(saved.destination.name, "owner/different-repo", "different", "main")
+    )
     reviewed = client.get(f"/api/v1/promotions/{saved.id}/review").json()
+    assert reviewed["repository"] == saved.destination.repository
+    assert reviewed["directory"] == saved.destination.directory
+    assert reviewed["base_branch"] == saved.preview_base_branch
+    assert reviewed["catalog_path"] == saved.destination.catalog_path
+    assert reviewed["files"] == [
+        {"source": item.source_path.as_posix(), "target": item.target_path.as_posix()}
+        for item in saved.files
+    ]
     assert reviewed["preview"] == service.reviewed_preview(saved.id)
     assert push_count(remote) == pushes
     refused = client.post(

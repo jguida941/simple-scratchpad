@@ -144,7 +144,9 @@ The plan states are:
 
 If publication is incomplete, **resume the same plan rather than preparing another one**.
 In the desktop Send to GitHub view choose **Resume incomplete publication**, inspect the saved
-preview, and confirm. The browser workbench offers the same recovery choice. In the CLI:
+preview, and confirm. The browser workbench offers the same recovery choice. Both interfaces
+display the saved destination and reviewed files instead of the editable destination picker.
+Use **Back to new publication** to leave recovery without changing the saved plan. In the CLI:
 
 ```console
 scratchpad promote list

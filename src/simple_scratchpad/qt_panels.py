@@ -535,6 +535,7 @@ class PromotionPanel(QtWidgets.QWidget):
     prepareRequested = QtCore.Signal()
     submitRequested = QtCore.Signal()
     recoverRequested = QtCore.Signal()
+    newPublicationRequested = QtCore.Signal()
     manageDestinationsRequested = QtCore.Signal()
 
     def __init__(self, parent=None) -> None:
@@ -677,11 +678,11 @@ class PromotionPanel(QtWidgets.QWidget):
         review_layout.setSpacing(8)
         self.preview_label = QtWidgets.QLabel("Exact changes")
         self.preview_label.setProperty("role", "regionTitle")
-        self.preview_state = QtWidgets.QLabel(
+        self.preview_state = WrappingLabel(
             "Nothing has been prepared. Choose a destination and notes, then prepare the exact changes."
         )
         self.preview_state.setObjectName("promotionState")
-        self.preview_state.setWordWrap(True)
+        self.preview_state.setTextFormat(QtCore.Qt.PlainText)
         self.preview_state.setProperty("role", "muted")
         self.preview = QtWidgets.QPlainTextEdit()
         self.preview.setReadOnly(True)
@@ -710,7 +711,38 @@ class PromotionPanel(QtWidgets.QWidget):
         self.setup_scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
         self.setup_scroll.setMinimumWidth(304)
         self.setup_scroll.setMaximumWidth(416)
-        self.setup_scroll.setWidget(setup)
+        self.setup_pages = QtWidgets.QStackedWidget()
+        self.setup_pages.addWidget(setup)
+        self.saved_setup = QtWidgets.QWidget()
+        self.saved_setup.setObjectName("promotionSavedSetup")
+        saved_layout = QtWidgets.QVBoxLayout(self.saved_setup)
+        saved_layout.setContentsMargins(0, 0, 0, 0)
+        saved_layout.setSpacing(8)
+        heading = QtWidgets.QLabel("Saved destination")
+        heading.setProperty("role", "regionTitle")
+        self.saved_details = WrappingLabel("")
+        self.saved_details.setObjectName("promotionSavedDetails")
+        self.saved_details.setTextFormat(QtCore.Qt.PlainText)
+        self.saved_details.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
+        self.saved_details.setProperty("role", "muted")
+        files_heading = QtWidgets.QLabel("Reviewed files")
+        files_heading.setProperty("role", "regionTitle")
+        self.saved_files = QtWidgets.QListWidget()
+        self.saved_files.setObjectName("promotionSavedFiles")
+        self.saved_files.setWordWrap(True)
+        self.saved_files.setSelectionMode(QtWidgets.QAbstractItemView.NoSelection)
+        self.saved_files.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        self.saved_files.setMinimumHeight(120)
+        help_text = WrappingLabel("Recovery uses the saved publication, not current destination settings.")
+        help_text.setProperty("role", "muted")
+        self.new_publication_button = QtWidgets.QPushButton("Back to new publication")
+        self.new_publication_button.clicked.connect(self.newPublicationRequested)
+        for widget in (heading, self.saved_details, files_heading, self.saved_files, help_text):
+            saved_layout.addWidget(widget)
+        saved_layout.addWidget(self.new_publication_button, alignment=QtCore.Qt.AlignLeft)
+        saved_layout.addStretch()
+        self.setup_pages.addWidget(self.saved_setup)
+        self.setup_scroll.setWidget(self.setup_pages)
 
         self.workflow_splitter.addWidget(self.setup_scroll)
         self.workflow_splitter.addWidget(review)
@@ -863,13 +895,34 @@ class PromotionPanel(QtWidgets.QWidget):
         )
         self.submit_button.setEnabled(True)
         if plan.state.recoverable:
+            lines = [
+                plan.destination.name,
+                plan.destination.repository,
+                f"Folder: {folder}",
+                f"Base: {branch}",
+            ]
+            if plan.destination.catalog_path:
+                lines.append(f"Catalog: {plan.destination.catalog_path}")
+            if plan.destination.catalog_preserve_categories:
+                lines.append("Preserve note categories")
+            self.saved_details.setText("\n".join(lines))
+            self.saved_files.clear()
+            for item in plan.files:
+                self.saved_files.addItem(item.target_path.as_posix())
+            if plan.destination.catalog_path:
+                self.saved_files.addItem(plan.destination.catalog_path)
+            self.setup_pages.setCurrentWidget(self.saved_setup)
             self.preview_state.setText(
-                f"Incomplete publication ({plan.state}). {plan.destination.repository}\n"
-                f"Base: {branch}. Branch: {plan.branch}.\n"
-                f"Commit: {plan.publication_commit}. Review the saved diff and resume."
+                f"Incomplete publication ({plan.state})\n"
+                f"Branch: {plan.branch}\nCommit: {plan.publication_commit}"
             )
+        else:
+            self.setup_pages.setCurrentIndex(0)
 
     def clear_prepared(self) -> None:
+        self.setup_pages.setCurrentIndex(0)
+        self.saved_details.clear()
+        self.saved_files.clear()
         self.submit_button.setText("Create draft pull request…")
         self.preview.clear()
         self.preview_state.setText(

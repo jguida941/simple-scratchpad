@@ -35,7 +35,9 @@ def assert_publication_geometry(page) -> None:
     """Long identifiers may wrap or scroll inside a control, not cross pane boundaries."""
     geometry = page.locator(".promotion-layout").evaluate(
         """layout => {
-            const setup = layout.querySelector('.promotion-setup');
+            const setup = Array.from(layout.querySelectorAll('.promotion-setup')).find(
+                element => element.getClientRects().length
+            );
             const review = layout.querySelector('.promotion-review');
             const bounds = element => {
                 const box = element.getBoundingClientRect();
@@ -46,7 +48,8 @@ def assert_publication_geometry(page) -> None:
                 const parent = bounds(pane);
                 for (const element of pane.querySelectorAll(
                     'select, .field-group, .region-heading, #promotionState, ' +
-                    '#promotionIdentity, #promotionDestinationDetails, textarea, button'
+                    '#promotionIdentity, #promotionDestinationDetails, #promotionSavedDetails, ' +
+                    '#promotionSavedFiles, textarea, button'
                 )) {
                     if (!element.getClientRects().length) continue;
                     const child = bounds(element);
@@ -57,6 +60,8 @@ def assert_publication_geometry(page) -> None:
             }
             return {
                 setup: bounds(setup), review: bounds(review), escaped,
+                heading: bounds(document.getElementById('promotionReviewTitle')),
+                state: bounds(document.getElementById('promotionState')),
                 overflow: layout.scrollWidth - layout.clientWidth,
                 pageOverflow: document.getElementById('promotionView').scrollWidth -
                     document.getElementById('promotionView').clientWidth
@@ -64,6 +69,7 @@ def assert_publication_geometry(page) -> None:
         }"""
     )
     assert not geometry["escaped"], geometry
+    assert geometry["heading"]["bottom"] <= geometry["state"]["top"] + 2, geometry
     assert geometry["overflow"] <= 2 and geometry["pageOverflow"] <= 2, geometry
     assert (
         geometry["setup"]["right"] <= geometry["review"]["left"] + 2
@@ -88,6 +94,9 @@ def verify_publication_layout(page, application, note, output: Path) -> None:
         "state": "pushed", "base_branch": branch, "branch": "scratchpad/" + identity,
         "commit": "316ac832903d86c0b6cb7663a2ca497734167c16",
         "recoverable": True, "url": None,
+        "directory": "docs/notes", "catalog_path": "README.md",
+        "preserve_categories": True,
+        "files": [{"source": note.path.as_posix(), "target": f"docs/notes/{note.path.as_posix()}"}],
     }
     diff = "diff --git a/README.md b/README.md\n+" + "x" * 240 + "\n"
     submitted = []
@@ -147,7 +156,24 @@ def verify_publication_layout(page, application, note, output: Path) -> None:
         expect(dialog).not_to_be_visible()
         assert not submitted
 
+        # Deliberately leave A selected while reopening a previously saved B plan.
+        destination.select_option("example-project")
+        expect(page.locator("#promotionDestinationDetails")).to_contain_text("example/project")
+        expect(page.locator("#promotionPreview")).to_have_value("")
         page.locator("#recoverPromotionButton").click()
+        expect(page.locator("#promotionForm")).not_to_be_visible()
+        expect(page.locator("#promotionSavedSetup")).to_be_visible()
+        expect(page.locator("#promotionSavedName")).to_have_text(destination_name)
+        expect(page.locator("#promotionSavedDetails")).to_contain_text(repository)
+        expect(page.locator("#promotionSavedDetails")).to_contain_text(branch)
+        expect(page.locator("#promotionSavedFiles")).to_contain_text(pending["files"][0]["target"])
+        expect(page.locator("#promotionSavedFiles")).to_contain_text("README.md")
+        page.locator("#newPromotionButton").click()
+        expect(destination).to_be_visible()
+        expect(destination).to_have_value("example-project")
+        expect(submit).to_be_disabled()
+        page.locator("#recoverPromotionButton").click()
+        expect(page.locator("#promotionSavedName")).to_have_text(destination_name)
         expect(page.locator("#promotionIdentity")).to_contain_text(pending["commit"])
         expect(page.locator("#promotionPreview")).to_have_value(diff)
         expect(submit).to_have_text("Resume draft PR…")
@@ -169,6 +195,8 @@ def verify_publication_layout(page, application, note, output: Path) -> None:
         expect(dialog).to_be_visible()
         expect(confirm).to_have_class("button button-primary")
         expect(page.locator("#confirmDialogMessage")).to_contain_text(pending["commit"])
+        expect(page.locator("#confirmDialogMessage")).to_contain_text(repository)
+        expect(page.locator("#confirmDialogMessage")).not_to_contain_text("example/project")
         page.keyboard.press("Escape")
         expect(dialog).not_to_be_visible()
         assert not submitted
@@ -183,7 +211,11 @@ def verify_publication_layout(page, application, note, output: Path) -> None:
     )
     assert submitted == [{"confirm": True}]
     expect(page.locator("#promotionRecovery")).not_to_be_visible()
+    expect(page.locator("#promotionSavedName")).to_have_text(destination_name)
     expect(submit).to_be_disabled()
+    page.locator("#newPromotionButton").click()
+    expect(page.locator("#promotionForm")).to_be_visible()
+    expect(destination).to_have_value("example-project")
     print("Publication layout: long identifiers, responsive panes, recovery and confirmation verified.")
 
 

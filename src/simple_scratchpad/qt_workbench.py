@@ -116,6 +116,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.promotion_panel.prepareRequested.connect(self.prepare_promotion)
         self.promotion_panel.submitRequested.connect(self.submit_promotion)
         self.promotion_panel.recoverRequested.connect(self.recover_promotion)
+        self.promotion_panel.newPublicationRequested.connect(self._invalidate_promotion_preview)
         self.promotion_panel.manageDestinationsRequested.connect(
             lambda: self.settings(focus_github=True)
         )
@@ -530,6 +531,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.promotion_panel.clear_prepared()
 
     def use_selected_for_promotion(self, *, only_when_empty: bool = False) -> None:
+        if self.promotion_panel.setup_pages.currentWidget() is self.promotion_panel.saved_setup:
+            return
         relative = self.selected_note_path() or self._loaded_path
         if relative is None:
             return
@@ -1056,10 +1059,10 @@ class MainWindow(QtWidgets.QMainWindow):
             QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.Cancel,
             QtWidgets.QMessageBox.Cancel,
         )
-        if answer != QtWidgets.QMessageBox.Yes:
+        if answer != QtWidgets.QMessageBox.Yes or self._promotion_id != prepared.id:
             return
         try:
-            plan = self.promotions.submit(self._promotion_id, confirmed=True)
+            plan = self.promotions.submit(prepared.id, confirmed=True)
             self.submit_promotion_button.setEnabled(False)
             self.promotion_panel.preview_state.setText(
                 f"Draft pull request created: {plan.pull_request_url}"
