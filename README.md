@@ -26,8 +26,9 @@ you have an idea, capture it in Scratchpad and choose where it belongs.
 
 [Catalogs and README indexes](docs/catalogs.md) · [GitHub publishing](docs/github-promotions.md)
 
-Indexes are generated for the selected local workspace. Publishing to another repository
-does not yet regenerate its remote README or catalog.
+Indexes can be generated locally or updated in a destination repository as part of the
+reviewed pull request. Destination settings can preserve note categories and group the
+generated index by category.
 
 ## Install and start
 
@@ -39,7 +40,9 @@ cd simple-scratchpad
 python run.py
 ```
 
-The bootstrap sets up a local virtual environment and opens the desktop app.
+The bootstrap sets up a local virtual environment and opens the desktop app. To inspect or
+remove installed dependencies, use `python run.py status` or `python run.py uninstall`
+(add `--yes` after reviewing the removal preview). See the installation guide for options.
 
 | Interface | Launch |
 | --- | --- |

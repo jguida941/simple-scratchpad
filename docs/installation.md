@@ -34,11 +34,15 @@ Install all interactive interfaces:
 python run.py install
 ```
 
-Install only the dependency-free CLI into a fresh environment:
+Install a single interface into a fresh environment:
 
 ```console
 python run.py install --cli-only
+python run.py install --gui-only
+python run.py install --web-only
 ```
+
+These commands install dependencies without launching the application.
 
 All front doors reuse the same checkout-local environment. GUI launch requests Qt, web launch
 requests the web dependencies, and CLI launch requests no runtime extras. Previously installed
@@ -59,24 +63,30 @@ using a Python interpreter outside its virtual environment:
 
 ```console
 python run.py status
-python run.py clean
-python run.py clean --quarantines-only --yes
-python run.py clean --yes
+python run.py uninstall
+python run.py uninstall --quarantines-only --yes
+python run.py uninstall --yes
 ```
 
-`status` lists recognized environment directories and their logical file sizes. `clean` previews
-the selection without installing or deleting anything. With `--yes`, it removes the current
-`.venv` and recognized quarantined environments; `--quarantines-only` keeps the current one.
-Linked or unidentified environment paths are refused. The command does not remove notes,
-workspace configuration, or files outside these environment directories. Do not keep personal
-files inside a virtual environment.
+`status` lists recognized environment directories and their logical file sizes. `uninstall`
+previews the selection without installing or deleting anything. With `--yes`, it permanently
+deletes the current `.venv` and recognized quarantined environments directly, without moving
+them to the operating system's Trash. Use `--quarantines-only` to keep the current environment.
+The previous `clean` command remains an alias.
+
+Linked or unidentified environment paths are refused. If your shell has activated the
+environment, deactivate it before uninstalling. The command does not remove notes, workspace
+configuration, or files outside these environment directories. Do not keep personal files
+inside a virtual environment.
 
 After cleaning, start only the interface you need, or use `install --cli-only` to recreate a
 minimal CLI environment. That install command does not uninstall extras from an existing
 environment.
 
-Other checkouts and previously downloaded packages in shared pip caches are not deleted.
-To inspect the shared cache separately, use `python -m pip cache info`.
+Other checkouts, files already in the operating system's Trash, and previously downloaded
+packages in shared pip caches are not deleted. For an environment previously moved to macOS
+Trash, open Trash and use Command-Shift-Period to show hidden files. Remove only the identified
+Scratchpad environment. To inspect the shared cache separately, use `python -m pip cache info`.
 
 ## Install with pip in your own environment
 

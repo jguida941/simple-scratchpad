@@ -6,7 +6,7 @@ from collections.abc import Mapping
 
 from PySide6 import QtCore, QtGui, QtSvg, QtWidgets
 
-from .desktop_design import TOOLBAR_CONTROL_HEIGHT, TOOLBAR_HEIGHT
+from .desktop_design import DesktopTheme, TOOLBAR_CONTROL_HEIGHT, TOOLBAR_HEIGHT
 
 
 # Match the browser's command vocabulary with small, theme-aware line icons.
@@ -394,7 +394,7 @@ class DesktopCommands:
         help_menu.addSeparator()
         help_menu.addAction(action("about"))
 
-    def build_toolbar(self) -> QtWidgets.QToolBar:
+    def build_toolbar(self, theme: DesktopTheme) -> QtWidgets.QToolBar:
         toolbar = self.window.addToolBar("Quick actions")
         self.toolbar = toolbar
         toolbar.setObjectName("primaryToolbar")
@@ -408,7 +408,7 @@ class DesktopCommands:
             )
         )
         toolbar.setToolButtonStyle(QtCore.Qt.ToolButtonIconOnly)
-        self._refresh_toolbar_icons()
+        self._refresh_toolbar_icons(theme)
 
         def add_compact_action(identity: str, label: str) -> QtWidgets.QToolButton:
             """Project one shared QAction with a toolbar-sized label."""
@@ -469,20 +469,23 @@ class DesktopCommands:
         size = max(16, round(18 * self.interface_scale))
         return QtCore.QSize(size, size)
 
-    def _refresh_toolbar_icons(self) -> None:
-        palette = self.window.palette()
-        role = QtGui.QPalette.ColorRole.WindowText
-        normal = palette.color(role).name()
-        disabled = palette.color(QtGui.QPalette.ColorGroup.Disabled, role).name()
+    def _refresh_toolbar_icons(self, theme: DesktopTheme) -> None:
+        # Window palettes can still reflect the native appearance before the
+        # first polish/show event. Icons must use the same resolved theme as
+        # the stylesheet, not a timing-dependent widget palette.
         for identity, geometry in _TOOLBAR_ICONS.items():
-            self.actions[identity].setIcon(_line_icon(geometry, normal, disabled))
+            self.actions[identity].setIcon(
+                _line_icon(geometry, theme.text, theme.text_muted)
+            )
 
-    def apply_interface_scale(self, interface_scale: float) -> None:
-        """Keep fixed toolbar geometry aligned with the current chrome scale."""
+    def apply_interface_scale(
+        self, interface_scale: float, *, theme: DesktopTheme
+    ) -> None:
+        """Apply the resolved appearance to toolbar artwork and geometry."""
 
         self.interface_scale = interface_scale
         if hasattr(self, "toolbar"):
-            self._refresh_toolbar_icons()
+            self._refresh_toolbar_icons(theme)
             for button in self.toolbar.findChildren(_CompactToolbarButton):
                 button.setIconSize(self._toolbar_icon_size())
                 button.updateGeometry()

@@ -133,12 +133,13 @@ jobs:
           name: canary-${{ matrix.os }}-${{ github.sha }}
           path: canary-artifacts/
           if-no-files-found: error
-      - name: Preview cleanup of the tested environment
-        run: python run.py clean
+      - name: Preview removal of the tested environment
+        run: python run.py uninstall
       - run: python -c "from pathlib import Path; assert Path('.venv').is_dir()"
-      - name: Remove the disposable runner environment
-        run: python run.py clean --yes
-      - run: python -c "from pathlib import Path; assert not Path('.venv').exists()"
+      - name: Uninstall the disposable runner environment
+        run: python run.py uninstall --yes
+      - run: python run.py status
+      - run: python -c "from pathlib import Path; assert not Path('.venv').exists(); assert not list(Path('.').glob('.venv.quarantine-*'))"
 
   release-gate:
     name: Release gate

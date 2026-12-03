@@ -21,6 +21,7 @@ from simple_scratchpad.desktop_design import (
     PAPER,
     apply_desktop_theme,
     generate_stylesheet,
+    palette_for_theme,
 )
 from simple_scratchpad.gui import MainWindow
 from simple_scratchpad.models import GitHubDestination, PromotionFile, PromotionPlan
@@ -912,3 +913,64 @@ def test_all_files_and_notes_are_distinct_filters(qtbot, tmp_path):
     window.activate_view("notes")
     assert len(window._visible_notes) == 1
     assert window.collection_panel.result_count.text() == "1 note"
+
+
+@pytest.mark.parametrize(
+    "preference, expected, stale",
+    [("dark", MIDNIGHT, PAPER), ("light", PAPER, MIDNIGHT)],
+)
+def test_toolbar_icons_use_resolved_theme_before_first_show_and_after_settings(
+    qtbot, qapp, tmp_path, monkeypatch, preference, expected, stale
+):
+    repository = ScratchpadRepository(tmp_path)
+    repository.initialize("Toolbar startup appearance")
+    repository.projection_manager.config.set("appearance.theme", f'"{preference}"')
+    # Reproduce a native window retaining the opposite palette during startup.
+    # The rest of the UI still receives the real resolved application theme.
+    stale_palette = palette_for_theme(stale)
+    monkeypatch.setattr(MainWindow, "palette", lambda self: stale_palette)
+    window = MainWindow(repository)
+    qtbot.addWidget(window)
+
+    def assert_icon_color(icon, mode, color):
+        image = icon.pixmap(QtCore.QSize(72, 72), mode).toImage()
+        expected_rgb = QtGui.QColor(color).rgb()
+        for y in range(image.height()):
+            for x in range(image.width()):
+                pixel = image.pixelColor(x, y)
+                if pixel.alpha() == 255:
+                    assert pixel.rgb() == expected_rgb, (pixel.name(), color, mode)
+                    return
+        pytest.fail("Toolbar icon contains no opaque stroke pixels")
+
+    def assert_toolbar(theme):
+        assert window.theme == theme
+        toolbar = window.findChild(QtWidgets.QToolBar, "primaryToolbar")
+        buttons = [
+            button for button in toolbar.findChildren(QtWidgets.QToolButton)
+            if button.defaultAction() is not None
+        ]
+        assert len(buttons) == 15
+        for button in buttons:
+            icon = button.icon()
+            assert_icon_color(icon, QtGui.QIcon.Mode.Normal, theme.text)
+            assert_icon_color(icon, QtGui.QIcon.Mode.Disabled, theme.text_muted)
+
+    # No show, event flush, or theme toggle may be needed to get correct icons.
+    assert_toolbar(expected)
+    window.show()
+    qtbot.waitExposed(window)
+    assert_toolbar(expected)
+
+    def switch_to(dialog, choice):
+        dialog.theme.setCurrentText(choice)
+        return QtWidgets.QDialog.Accepted
+
+    opposite = "light" if preference == "dark" else "dark"
+    monkeypatch.setattr(SettingsDialog, "exec", lambda dialog: switch_to(dialog, opposite))
+    window.settings()
+    assert_toolbar(stale)
+
+    monkeypatch.setattr(SettingsDialog, "exec", lambda dialog: switch_to(dialog, preference))
+    window.settings()
+    assert_toolbar(expected)

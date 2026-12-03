@@ -224,3 +224,62 @@ def test_real_interpreter_is_bound_to_the_checkout_and_cleanup_is_local(monkeypa
     assert not bootstrap.environment_usable()
     assert bootstrap.main(["clean", "--yes"]) == 0
     assert not environment.exists()
+
+
+@pytest.mark.parametrize("command", ["clean", "uninstall"])
+def test_uninstall_alias_is_permanent_local_and_does_not_bootstrap(
+    monkeypatch, tmp_path, capsys, command
+):
+    environment = configure_paths(monkeypatch, tmp_path)
+    make_environment(environment)
+    old = make_environment(tmp_path / ".venv.quarantine-20261203T120000Z")
+    workspace = tmp_path / "scratchpad.toml"
+    workspace.write_text("owner configuration", encoding="utf-8")
+    monkeypatch.setattr(
+        subprocess, "run", lambda *a, **k: pytest.fail("uninstall must not run a subprocess")
+    )
+
+    assert bootstrap.main([command, "--help"]) == 0
+    assert bootstrap.main([command]) == 0
+    assert environment.exists() and old.exists()
+    assert bootstrap.main([command, "--yes"]) == 0
+    assert not os.path.lexists(environment)
+    assert not os.path.lexists(old)
+    assert workspace.read_text(encoding="utf-8") == "owner configuration"
+    assert "not moved to Trash" in capsys.readouterr().out
+    assert bootstrap.main(["status"]) == 0
+    assert bootstrap.main([command, "--yes"]) == 0
+    assert not environment.exists()
+
+
+@pytest.mark.parametrize(
+    "flags, extras",
+    [
+        ([], ("gui", "web")),
+        (["--cli-only"], ()),
+        (["--gui-only"], ("gui",)),
+        (["--web-only"], ("web",)),
+    ],
+)
+def test_install_requests_only_the_selected_profile(monkeypatch, flags, extras):
+    calls = []
+    monkeypatch.setattr(
+        bootstrap, "ensure_environment",
+        lambda selected, *, refresh=False: calls.append((selected, refresh)),
+    )
+    assert bootstrap.main(["install", *flags]) == 0
+    assert calls == [(extras, False)]
+
+
+def test_help_and_invalid_maintenance_commands_never_install(monkeypatch):
+    monkeypatch.setattr(
+        bootstrap, "ensure_environment", lambda *a, **k: pytest.fail("must not install")
+    )
+    assert bootstrap.main(["--help"]) == 0
+    assert bootstrap.main(["install", "--help"]) == 0
+    with pytest.raises(ValueError, match="Unknown command"):
+        bootstrap.main(["uninstal"])
+    with pytest.raises(ValueError, match="at most one"):
+        bootstrap.main(["install", "--gui-only", "--web-only"])
+    with pytest.raises(ValueError, match="uninstall accepts only"):
+        bootstrap.main(["uninstall", "--refresh", "--yes"])

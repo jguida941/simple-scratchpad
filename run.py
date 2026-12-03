@@ -269,7 +269,11 @@ def clean_environments(*, confirmed: bool, quarantines_only: bool = False) -> in
             raise ValueError(f"Environment changed during cleanup: {path}")
         shutil.rmtree(path)
         print(f"Removed {path.name}")
-    print("Cleanup finished. Run a front door to recreate the environment when needed.")
+    if any(os.path.lexists(path) for path in paths):
+        raise OSError("Cleanup incomplete: an environment directory remains.")
+    print("Uninstall finished. Environments were deleted directly, not moved to Trash.")
+    print("Notes and workspace configuration were retained.")
+    print("Run an install or launch command to recreate dependencies when needed.")
     return 0
 
 
@@ -279,11 +283,13 @@ def usage() -> None:
         "  python run.py [gui] [--root DIR]\n"
         "  python run.py web [--root DIR] [--port PORT]\n"
         "  python run.py cli [scratchpad arguments]\n"
-        "  python run.py install [--cli-only]\n"
+        "  python run.py install [--cli-only | --gui-only | --web-only]\n"
         "  python run.py test [pytest arguments]\n"
         "  python run.py canary [--output DIR]\n"
         "  python run.py status\n"
-        "  python run.py clean [--quarantines-only] [--yes]\n"
+        "  python run.py uninstall [--quarantines-only] [--yes]\n"
+        "  python run.py clean [--quarantines-only] [--yes]  (alias for uninstall)\n"
+        "Uninstall previews by default; --yes permanently removes the local dependencies.\n"
         "Add --refresh to force dependency reconciliation on an install or launch."
     )
 
@@ -292,12 +298,17 @@ def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     refresh = "--refresh" in args
     args = [arg for arg in args if arg != "--refresh"]
-    command = (
-        args.pop(0)
-        if args and args[0] in {"gui", "web", "cli", "install", "test", "canary", "status", "clean", "help"}
-        else "gui"
-    )
-    if command == "help":
+    commands = {"gui", "web", "cli", "install", "test", "canary", "status", "clean", "uninstall", "help"}
+    if args and args[0] in commands:
+        command = args.pop(0)
+    elif not args or args[0].startswith("-"):
+        command = "gui"
+    else:
+        raise ValueError(f"Unknown command {args[0]!r}. See python run.py help.")
+    if command == "help" or (
+        command in {"gui", "install", "status", "clean", "uninstall"}
+        and args in (["--help"], ["-h"])
+    ):
         usage()
         return 0
     if command == "status":
@@ -305,24 +316,26 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError("status does not take arguments")
         environment_status()
         return 0
-    if command == "clean":
+    if command in {"clean", "uninstall"}:
         if refresh or any(arg not in {"--yes", "--quarantines-only"} for arg in args):
-            raise ValueError("clean accepts only --yes and --quarantines-only")
+            raise ValueError(f"{command} accepts only --yes and --quarantines-only")
         return clean_environments(
             confirmed="--yes" in args,
             quarantines_only="--quarantines-only" in args,
         )
     if command == "install":
-        cli_only = "--cli-only" in args
-        unexpected = [arg for arg in args if arg != "--cli-only"]
-        if unexpected:
-            raise SystemExit(f"unexpected install arguments: {' '.join(unexpected)}")
-        ensure_environment(() if cli_only else ("gui", "web"), refresh=refresh)
-        print(
-            "CLI is ready. Existing optional packages are retained; use clean for a fresh CLI-only environment."
-            if cli_only
-            else "Installed the CLI, desktop, and local web environments."
-        )
+        profiles = {
+            "--cli-only": (),
+            "--gui-only": ("gui",),
+            "--web-only": ("web",),
+        }
+        if len(args) > 1 or (args and args[0] not in profiles):
+            raise ValueError("install accepts at most one of --cli-only, --gui-only, --web-only")
+        extras = profiles[args[0]] if args else ("gui", "web")
+        ensure_environment(extras, refresh=refresh)
+        print(f"Installed requested profile: {', '.join(extras) or 'CLI only'}.")
+        if args:
+            print("Existing extras are retained; uninstall first to start with a minimal environment.")
         return 0
     if command == "cli":
         python = ensure_environment((), refresh=refresh)

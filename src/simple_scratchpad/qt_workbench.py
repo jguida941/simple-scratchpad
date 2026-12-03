@@ -93,7 +93,7 @@ class MainWindow(QtWidgets.QMainWindow):
             interface_scale,
         )
         self.commands.build_menus()
-        self.commands.build_toolbar()
+        self.commands.build_toolbar(self.theme)
         self._connect_editor_fields()
         self._restore_layout_state()
         self.refresh()
@@ -929,7 +929,7 @@ class MainWindow(QtWidgets.QMainWindow):
                     interface_scale,
                     float(config.appearance["font_scale"]),
                 )
-                self.commands.apply_interface_scale(interface_scale)
+                self.commands.apply_interface_scale(interface_scale, theme=self.theme)
             self._rebuild_navigation(config.enabled_modes, config.default_mode)
             self.refresh()
             if preferred_destination:
