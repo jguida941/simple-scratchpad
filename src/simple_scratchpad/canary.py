@@ -161,8 +161,21 @@ import os
 import json
 import subprocess
 import sys
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 arguments = sys.argv[1:]
+pr_file = Path(os.environ["SCRATCHPAD_CANARY_TOOL_LOG"]).with_suffix(".prs.json")
+
+def pull_requests():
+    return json.loads(pr_file.read_text(encoding="utf-8")) if pr_file.exists() else []
+
+def remote_revision(branch):
+    return subprocess.check_output(
+        ["git", "--git-dir", os.environ["SCRATCHPAD_CANARY_REMOTE"], "rev-parse", "refs/heads/" + branch],
+        text=True,
+    ).strip()
+
 with open(os.environ["SCRATCHPAD_CANARY_TOOL_LOG"], "a", encoding="utf-8") as log:
     print(json.dumps({{"tool": "gh", "arguments": arguments}}), file=log)
 if arguments[:2] == ["auth", "status"]:
@@ -190,6 +203,11 @@ if arguments[:1] == ["api"]:
             "tree": [{{"path": "docs", "type": "tree"}}, {{"path": "docs/notes", "type": "tree"}}],
         }}))
         raise SystemExit(0)
+    if endpoint.startswith("repos/canary/destination/pulls?"):
+        owner, head = parse_qs(urlsplit(endpoint).query)["head"][0].split(":", 1)
+        assert owner == "canary"
+        print(json.dumps([[pr for pr in pull_requests() if pr["head"]["ref"] == head]]))
+        raise SystemExit(0)
     print("unsupported canary gh api endpoint", endpoint, file=sys.stderr)
     raise SystemExit(2)
 if arguments[:2] == ["repo", "clone"]:
@@ -198,7 +216,18 @@ if arguments[:2] == ["repo", "clone"]:
         command.extend(arguments[arguments.index("--") + 1:])
     raise SystemExit(subprocess.run(command, check=False).returncode)
 if arguments[:2] == ["pr", "create"]:
-    print("https://github.invalid/canary/destination/pull/1")
+    assert arguments[arguments.index("--repo") + 1] == "canary/destination"
+    branch = arguments[arguments.index("--head") + 1]
+    base = arguments[arguments.index("--base") + 1]
+    records = pull_requests()
+    url = "https://github.invalid/canary/destination/pull/" + str(len(records) + 1)
+    records.append({{
+        "state": "open", "draft": "--draft" in arguments, "html_url": url,
+        "head": {{"ref": branch, "sha": remote_revision(branch), "repo": {{"full_name": "canary/destination"}}}},
+        "base": {{"ref": base, "sha": remote_revision(base), "repo": {{"full_name": "canary/destination"}}}},
+    }})
+    pr_file.write_text(json.dumps(records), encoding="utf-8")
+    print(url)
     raise SystemExit(0)
 print("unsupported canary gh command", arguments, file=sys.stderr)
 raise SystemExit(2)

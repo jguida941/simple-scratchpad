@@ -2,8 +2,6 @@ from __future__ import annotations
 
 import hashlib
 from pathlib import Path
-import subprocess
-
 import pytest
 
 from simple_scratchpad.application import ContentConflict, MetadataUpdateError, ScratchpadApplication
@@ -238,45 +236,29 @@ def test_attachment_copy_is_checksum_bound_and_duplicate_safe(tmp_path: Path) ->
         application.attach(artifact.path, source)
 
 
-class _PromotionRunner:
-    def __init__(self) -> None:
-        self.revision = "a" * 40
-        self.commands: list[tuple[list[str], Path | None]] = []
-
-    def __call__(self, args, *, cwd=None, text=True, capture_output=True, check=False):
-        self.commands.append((list(args), cwd))
-        if args[:3] == ["gh", "repo", "clone"]:
-            Path(args[4]).mkdir(parents=True)
-        stdout = ""
-        if args[:3] == ["git", "rev-parse", "HEAD"]:
-            stdout = self.revision + "\n"
-        elif args[:3] == ["git", "branch", "--show-current"]:
-            stdout = "main\n"
-        elif args[:3] == ["git", "status", "--porcelain"]:
-            stdout = "A  docs/note.md\n"
-        elif args[:3] == ["gh", "pr", "create"]:
-            stdout = "https://github.com/owner/repo/pull/7\n"
-        return subprocess.CompletedProcess(args, 0, stdout=stdout, stderr="")
-
-
 def test_promotion_requires_exact_preview_and_refuses_remote_drift(tmp_path: Path) -> None:
-    application = initialized_application(tmp_path)
+    from promotion_support import LocalGitHub
+
+    runner = LocalGitHub(tmp_path)
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    application = initialized_application(workspace)
     application.config.add_destination(GitHubDestination("docs", "owner/repo", "docs", None))
     artifact = application.create(ArtifactDraft("ideas", "Promote me", "Body"))
-    runner = _PromotionRunner()
     service = PromotionService(application, runner=runner)
     plan = service.prepare([artifact.path], "docs")
     with pytest.raises(PromotionError, match="preview"):
         service.submit(plan.id, confirmed=True)
     preview = service.preview(plan.id)
     assert "+++ b/docs/promote-me.md" in preview
-    runner.revision = "b" * 40
+    runner.git("commit", "--allow-empty", "-m", "advance base")
     with pytest.raises(PromotionError, match="changed after preview"):
         service.submit(plan.id, confirmed=True)
-    runner.revision = "a" * 40
+    runner.assert_no_publication()
+    runner.git("reset", "--hard", runner.main_revision)
     submitted = service.submit(plan.id, confirmed=True)
     assert submitted.state == "submitted"
-    assert submitted.pull_request_url == "https://github.com/owner/repo/pull/7"
+    assert submitted.pull_request_url == "https://github.invalid/owner/repo/pull/1"
     assert (service.root / plan.id / "preview.diff").read_text(encoding="utf-8") == preview
 
 
