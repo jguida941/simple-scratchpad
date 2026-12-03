@@ -14,6 +14,7 @@ import socket
 import tempfile
 from threading import Thread
 import time
+from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 import uvicorn
@@ -28,6 +29,162 @@ def chromium_path() -> str:
         if path := shutil.which(program):
             return path
     raise RuntimeError("Install Chromium or Chrome, or supply --browser.")
+
+
+def assert_publication_geometry(page) -> None:
+    """Long identifiers may wrap or scroll inside a control, not cross pane boundaries."""
+    geometry = page.locator(".promotion-layout").evaluate(
+        """layout => {
+            const setup = layout.querySelector('.promotion-setup');
+            const review = layout.querySelector('.promotion-review');
+            const bounds = element => {
+                const box = element.getBoundingClientRect();
+                return {left: box.left, right: box.right, top: box.top, bottom: box.bottom};
+            };
+            const escaped = [];
+            for (const pane of [setup, review]) {
+                const parent = bounds(pane);
+                for (const element of pane.querySelectorAll(
+                    'select, .field-group, .region-heading, #promotionState, ' +
+                    '#promotionIdentity, #promotionDestinationDetails, textarea, button'
+                )) {
+                    if (!element.getClientRects().length) continue;
+                    const child = bounds(element);
+                    if (child.left < parent.left - 2 || child.right > parent.right + 2) {
+                        escaped.push(element.id || element.className);
+                    }
+                }
+            }
+            return {
+                setup: bounds(setup), review: bounds(review), escaped,
+                overflow: layout.scrollWidth - layout.clientWidth,
+                pageOverflow: document.getElementById('promotionView').scrollWidth -
+                    document.getElementById('promotionView').clientWidth
+            };
+        }"""
+    )
+    assert not geometry["escaped"], geometry
+    assert geometry["overflow"] <= 2 and geometry["pageOverflow"] <= 2, geometry
+    assert (
+        geometry["setup"]["right"] <= geometry["review"]["left"] + 2
+        or geometry["setup"]["bottom"] <= geometry["review"]["top"] + 2
+    ), geometry
+
+
+def verify_publication_layout(page, application, note, output: Path) -> None:
+    """Use deterministic publication responses, with no GitHub requests or remote writes."""
+    destination_name = "layout-" + "long-destination-" * 5
+    repository = "example/" + "long-repository-" * 5 + "fixture"
+    branch = "release/" + "long-branch-" * 8 + "fixture"
+    application.config.add_destination(GitHubDestination(
+        destination_name, repository, "docs/notes", branch,
+        catalog_path="README.md", catalog_marker="scratchpad",
+        catalog_preserve_categories=True,
+    ))
+    identity = "20261203T142250Z-5cc24f2ab0"
+    prepared_id = "20261203T142251Z-5cc24f2ab1"
+    pending = {
+        "id": identity, "destination": destination_name, "repository": repository,
+        "state": "pushed", "base_branch": branch, "branch": "scratchpad/" + identity,
+        "commit": "316ac832903d86c0b6cb7663a2ca497734167c16",
+        "recoverable": True, "url": None,
+    }
+    diff = "diff --git a/README.md b/README.md\n+" + "x" * 240 + "\n"
+    submitted = []
+    prepared = []
+
+    def handle(route):
+        path = urlsplit(route.request.url).path
+        method = route.request.method
+        if path == "/api/v1/promotions" and method == "GET":
+            route.fulfill(json=[] if submitted else [pending])
+        elif path == "/api/v1/promotions" and method == "POST":
+            prepared.append(route.request.post_data_json)
+            route.fulfill(status=201, json={"id": prepared_id, "state": "prepared"})
+        elif path == f"/api/v1/promotions/{prepared_id}/preview" and method == "GET":
+            route.fulfill(status=200, content_type="text/plain", body=diff)
+        elif path == f"/api/v1/promotions/{identity}/review" and method == "GET":
+            route.fulfill(json={**pending, "preview": diff})
+        elif path == f"/api/v1/promotions/{identity}/submit" and method == "POST":
+            submitted.append(route.request.post_data_json)
+            route.fulfill(json={
+                **pending, "state": "submitted", "recoverable": False,
+                "url": f"https://github.com/{repository}/pull/1",
+            })
+        else:
+            route.fulfill(status=400, json={"error": "Unexpected publication request"})
+
+    page.route("**/api/v1/promotions**", handle)
+    for theme, scale in (("light", 1), ("dark", 1.5)):
+        application.config.set("appearance.theme", f'"{theme}"')
+        application.config.set("appearance.interface_scale", str(scale))
+        page.set_viewport_size({"width": 1440, "height": 900})
+        page.reload()
+        page.locator('#modeNavigation [data-mode="promotions"]').click()
+        destination = page.locator("#promotionDestination")
+        expect(destination.locator("option")).to_have_count(2)
+        destination.select_option(destination_name)
+        expect(page.locator("#promotionDestinationDetails")).to_contain_text(repository)
+        expect(page.locator("#promotionRecoveryPlan option")).to_have_count(1)
+        page.locator(f'[data-promotion-path="{note.path.as_posix()}"]').check()
+        page.locator("#preparePromotionButton").click()
+        expect(page.locator("#promotionPreview")).to_have_value(diff)
+        submit = page.locator("#submitPromotionButton")
+        expect(submit).to_be_enabled()
+        assert_publication_geometry(page)
+
+        submit.click()
+        dialog = page.locator("#confirmDialog")
+        confirm = page.locator("#confirmDialogButton")
+        cancel = dialog.locator('[value="cancel"]')
+        expect(dialog).to_be_visible()
+        expect(confirm).to_have_class("button button-primary")
+        expect(cancel).to_be_focused()
+        assert dialog.bounding_box()["width"] <= 514
+        assert confirm.bounding_box()["height"] <= 50
+        page.screenshot(path=str(output / f"publication-confirm-{theme}.png"))
+        cancel.click()
+        expect(dialog).not_to_be_visible()
+        assert not submitted
+
+        page.locator("#recoverPromotionButton").click()
+        expect(page.locator("#promotionIdentity")).to_contain_text(pending["commit"])
+        expect(page.locator("#promotionPreview")).to_have_value(diff)
+        expect(submit).to_have_text("Resume draft PR…")
+        for width, height in ((1440, 900), (1040, 680), (680, 800)):
+            page.set_viewport_size({"width": width, "height": height})
+            # The sidebar collapses automatically only on initial load. Use the
+            # same public toggle as the user when entering the compact layout.
+            if width <= 900 and page.locator(".workbench").get_attribute(
+                "data-library-collapsed"
+            ) != "true":
+                page.locator("#libraryToggleButton").click()
+                expect(page.locator(".workbench")).to_have_attribute(
+                    "data-library-collapsed", "true"
+                )
+            assert_publication_geometry(page)
+            page.screenshot(path=str(output / f"publication-recovery-{theme}-{width}.png"))
+        page.set_viewport_size({"width": 1440, "height": 900})
+        submit.click()
+        expect(dialog).to_be_visible()
+        expect(confirm).to_have_class("button button-primary")
+        expect(page.locator("#confirmDialogMessage")).to_contain_text(pending["commit"])
+        page.keyboard.press("Escape")
+        expect(dialog).not_to_be_visible()
+        assert not submitted
+        assert prepared[-1]["destination"] == destination_name
+
+    submit.click()
+    expect(dialog).to_be_visible()
+    confirm.click()
+    expect(page.locator("#promotionState")).to_have_text("Draft pull request confirmed")
+    expect(page.locator("#promotionIdentity a")).to_have_attribute(
+        "href", f"https://github.com/{repository}/pull/1"
+    )
+    assert submitted == [{"confirm": True}]
+    expect(page.locator("#promotionRecovery")).not_to_be_visible()
+    expect(submit).to_be_disabled()
+    print("Publication layout: long identifiers, responsive panes, recovery and confirmation verified.")
 
 
 def run(browser_path: str, output: Path) -> None:
@@ -123,6 +280,9 @@ def run(browser_path: str, output: Path) -> None:
                     assert row.evaluate("(node) => node.scrollWidth <= node.clientWidth + 1")
                     expect(row.locator('[data-setting-field="catalog_preserve_categories"]')).to_have_value("yes")
                     page.screenshot(path=str(output / "settings.png"))
+                    page.keyboard.press("Escape")
+                    expect(page.locator("#settingsDialog")).not_to_be_visible()
+                    verify_publication_layout(page, application, note, output)
                     assert not errors, errors
                     print(f"Browser {browser.version}: editor width, keyboard focus, sidebar, filters, save and settings verified.")
                 finally:
