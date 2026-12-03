@@ -809,3 +809,42 @@ def test_github_view_explains_empty_and_multiple_destination_states(qtbot, tmp_p
     assert "owner/course" in window.promotion_panel.preview_state.text()
     assert "Exact folder: docs/notes" in window.promotion_panel.preview_state.text()
     assert "docs/notes/first-note.md" in window.promotion_panel.preview_state.text()
+
+
+@pytest.mark.parametrize("interface_scale", [1.0, 1.5])
+@pytest.mark.parametrize("window_width", [1040, 1440])
+def test_welcome_text_is_fully_visible_at_current_font_and_width(
+    qtbot, qapp, tmp_path, interface_scale, window_width
+):
+    repository = ScratchpadRepository(tmp_path)
+    repository.initialize("Empty welcome layout")
+    repository.projection_manager.config.set("appearance.interface_scale", str(interface_scale))
+    window = MainWindow(repository)
+    qtbot.addWidget(window)
+    window.resize(window_width, 680)
+    window.show()
+    qtbot.waitExposed(window)
+
+    def assert_full_text(label):
+        assert label.isVisible()
+        assert label.width() > 0
+        # Check the rendered font's wrapped text independently of the widget size hint.
+        rect = label.contentsRect()
+        flags = QtCore.Qt.TextFlag.TextWordWrap.value | QtCore.Qt.AlignmentFlag.AlignLeft.value
+        needed = label.fontMetrics().boundingRect(
+            QtCore.QRect(0, 0, rect.width(), 10000), flags, label.text()
+        ).height()
+        assert rect.height() >= needed, (
+            label.text(), rect.getRect(), needed, label.font().pixelSize()
+        )
+
+    for no_results in (False, True, False):
+        window.editor_panel.show_welcome(no_results=no_results)
+        qtbot.waitUntil(lambda: window.editor_panel.empty_message.isVisible())
+        qapp.processEvents()
+        qtbot.waitUntil(lambda: all(
+            label.height() >= label.heightForWidth(label.width())
+            for label in (window.editor_panel.empty_title, window.editor_panel.empty_message)
+        ))
+        assert_full_text(window.editor_panel.empty_title)
+        assert_full_text(window.editor_panel.empty_message)

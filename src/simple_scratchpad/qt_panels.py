@@ -194,6 +194,40 @@ class CollectionPanel(QtWidgets.QWidget):
         self.result_count.setText(f"{count} {noun}{suffix}")
 
 
+class WelcomeLabel(QtWidgets.QLabel):
+    """Reserve the height of wrapped text at the current width and font."""
+
+    def __init__(self, text: str) -> None:
+        super().__init__(text)
+        self.setTextFormat(QtCore.Qt.PlainText)
+        self.setWordWrap(True)
+        policy = QtWidgets.QSizePolicy(
+            QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum
+        )
+        policy.setHeightForWidth(True)
+        self.setSizePolicy(policy)
+
+    def _fit_text(self) -> None:
+        if self.width() <= 0:
+            return
+        height = self.heightForWidth(self.width())
+        if height >= 0 and self.minimumHeight() != height:
+            self.setMinimumHeight(height)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._fit_text()
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        if event.type() in (QtCore.QEvent.FontChange, QtCore.QEvent.StyleChange):
+            self._fit_text()
+
+    def setText(self, text: str) -> None:
+        super().setText(text)
+        self._fit_text()
+
+
 class EditorPanel(QtWidgets.QWidget):
     """Dominant writing and Markdown-reading surface."""
 
@@ -221,23 +255,36 @@ class EditorPanel(QtWidgets.QWidget):
     def _welcome_page(self) -> QtWidgets.QWidget:
         page = QtWidgets.QWidget()
         page.setObjectName("welcomeState")
-        layout = QtWidgets.QVBoxLayout(page)
-        layout.setContentsMargins(48, 48, 48, 48)
-        layout.addStretch()
+        page_layout = QtWidgets.QVBoxLayout(page)
+        page_layout.setContentsMargins(0, 0, 0, 0)
+        scroll = QtWidgets.QScrollArea()
+        scroll.setObjectName("welcomeScroll")
+        scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
+        scroll.setWidgetResizable(True)
+        body = QtWidgets.QWidget()
+        body.setObjectName("welcomeState")
+        layout = QtWidgets.QVBoxLayout(body)
+        layout.setContentsMargins(24, 32, 24, 32)
+        layout.addStretch(1)
+        centered = QtWidgets.QHBoxLayout()
+        centered.setContentsMargins(0, 0, 0, 0)
+        centered.addStretch(1)
         content = QtWidgets.QWidget()
         content.setMaximumWidth(680)
+        content.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum)
         content_layout = QtWidgets.QVBoxLayout(content)
+        content_layout.setContentsMargins(0, 0, 0, 0)
         content_layout.setSpacing(16)
         eyebrow = QtWidgets.QLabel("LOCAL-FIRST NOTES")
         eyebrow.setProperty("role", "eyebrow")
-        self.empty_title = QtWidgets.QLabel("Your writing space is ready")
+        self.empty_title = WelcomeLabel("Your writing space is ready")
         self.empty_title.setObjectName("emptyStateTitle")
         self.empty_title.setProperty("role", "helpTitle")
-        self.empty_message = QtWidgets.QLabel(
+        self.empty_message = WelcomeLabel(
             "Create a note, task, code snippet, or research entry. Your source remains an "
             "ordinary Markdown or text file in this workspace."
         )
-        self.empty_message.setWordWrap(True)
+        self.empty_message.setObjectName("emptyStateMessage")
         actions = QtWidgets.QHBoxLayout()
         create = QtWidgets.QPushButton("Create a note")
         create.setProperty("role", "primary")
@@ -251,8 +298,12 @@ class EditorPanel(QtWidgets.QWidget):
         content_layout.addWidget(self.empty_title)
         content_layout.addWidget(self.empty_message)
         content_layout.addLayout(actions)
-        layout.addWidget(content, alignment=QtCore.Qt.AlignHCenter)
-        layout.addStretch()
+        centered.addWidget(content, 8)
+        centered.addStretch(1)
+        layout.addLayout(centered)
+        layout.addStretch(1)
+        scroll.setWidget(body)
+        page_layout.addWidget(scroll)
         return page
 
     def _document_page(self) -> QtWidgets.QWidget:
