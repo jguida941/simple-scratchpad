@@ -890,9 +890,11 @@ class WorkbenchController {
         const selector = document.getElementById('promotionRecoveryPlan');
         selector.replaceChildren();
         for (const plan of plans) {
-            const option = new Option(`${plan.destination} · ${plan.id}`, plan.id);
+            const option = document.createElement('option');
+            option.value = plan.id;
+            option.textContent = `${plan.destination} · ${plan.id}`;
             option.title = `${plan.repository} / ${plan.branch} (${plan.state})`;
-            selector.add(option);
+            selector.append(option);
         }
         document.getElementById('promotionRecovery').hidden = plans.length === 0;
         return plans;
