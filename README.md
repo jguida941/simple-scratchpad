@@ -17,11 +17,11 @@ Markdown and plain-text files that remain readable without Scratchpad.
 Suppose you work on several repositories. Instead of opening each project whenever
 you have an idea, capture it in Scratchpad and choose where it belongs.
 
-- **Capture and organize** — keep project notes, tasks, snippets, and research in a
+- **Capture and organize**: keep project notes, tasks, snippets, and research in a
   searchable workspace.
-- **Build indexes** — maintain an `INDEX.md`, filtered catalogs, or an index inside
+- **Build indexes**: maintain an `INDEX.md`, filtered catalogs, or an index inside
   an existing README without changing its handwritten content.
-- **Publish to GitHub** — select a saved repository, branch, and folder, review the
+- **Publish to GitHub**: select a saved repository, branch, and folder, review the
   changes, then create a draft pull request. Your original notes stay in place.
 
 [Catalogs and README indexes](docs/catalogs.md) · [GitHub publishing](docs/github-promotions.md)
@@ -31,7 +31,7 @@ does not yet regenerate its remote README or catalog.
 
 ## Install and start
 
-Requires Python 3.10–3.14 on macOS, Windows, or Linux.
+Requires Python 3.10 through 3.14 on macOS, Windows, or Linux.
 
 ```sh
 git clone https://github.com/jguida941/simple-scratchpad.git
@@ -51,13 +51,13 @@ The bootstrap sets up a local virtual environment and opens the desktop app.
 
 ## Documentation
 
-- [Usage guide](docs/usage.md) — capture, search, edit, organize, attach files, and recover notes.
-- [CLI reference](docs/cli.md) — commands, scripting, and automation.
-- [Configuration](docs/configuration.md) — workspace presets, templates, modes, and destinations.
-- [Catalogs and indexes](docs/catalogs.md) — generated Markdown indexes, filters, and README ownership.
-- [GitHub publishing](docs/github-promotions.md) — destination setup, exact previews, and draft PRs.
-- [Troubleshooting](docs/troubleshooting.md) — diagnostics and recovery.
-- [Development](docs/development.md) — architecture, safety guarantees, tests, and CI.
+- [Usage guide](docs/usage.md): capture, search, edit, organize, attach files, and recover notes.
+- [CLI reference](docs/cli.md): commands, scripting, and automation.
+- [Configuration](docs/configuration.md): workspace presets, templates, modes, and destinations.
+- [Catalogs and indexes](docs/catalogs.md): generated Markdown indexes, filters, and README ownership.
+- [GitHub publishing](docs/github-promotions.md): destination setup, exact previews, and draft PRs.
+- [Troubleshooting](docs/troubleshooting.md): diagnostics and recovery.
+- [Development](docs/development.md): architecture, safety guarantees, tests, and CI.
 
 ## Live artifact index
 
