@@ -159,6 +159,21 @@ class PromotionFile:
     sha256: str
 
 
+class PromotionState(str, Enum):
+    PREPARED = "prepared"
+    PREVIEWED = "previewed"
+    PUBLISHING = "publishing"
+    PUSHED = "pushed"
+    SUBMITTED = "submitted"
+
+    def __str__(self) -> str:
+        return self.value
+
+    @property
+    def recoverable(self) -> bool:
+        return self in (self.PUBLISHING, self.PUSHED)
+
+
 @dataclass(frozen=True)
 class PromotionPlan:
     id: str
@@ -166,10 +181,15 @@ class PromotionPlan:
     source_revision: str
     files: tuple[PromotionFile, ...]
     created_at: str
-    state: str = "prepared"
+    state: PromotionState = PromotionState.PREPARED
     base_revision: str | None = None
     preview_sha256: str | None = None
     branch: str | None = None
     pull_request_url: str | None = None
     preview_base_branch: str | None = None
     preview_tree: str | None = None
+    publication_commit: str | None = None
+    bundle_sha256: str | None = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "state", PromotionState(self.state))
