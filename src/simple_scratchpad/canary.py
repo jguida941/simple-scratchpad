@@ -216,6 +216,9 @@ if arguments[:2] == ["repo", "clone"]:
         command.extend(arguments[arguments.index("--") + 1:])
     raise SystemExit(subprocess.run(command, check=False).returncode)
 if arguments[:2] == ["pr", "create"]:
+    if os.environ.get("SCRATCHPAD_CANARY_FAIL_PR_CREATE") == "1":
+        print("injected canary PR creation refusal after push", file=sys.stderr)
+        raise SystemExit(1)
     assert arguments[arguments.index("--repo") + 1] == "canary/destination"
     branch = arguments[arguments.index("--head") + 1]
     base = arguments[arguments.index("--base") + 1]
@@ -704,10 +707,43 @@ def main(argv: list[str] | None = None) -> int:
         plans = PromotionService(ScratchpadApplication(root))
         reviewed = plans.read(catalog_id)
         run(["promote", "submit", catalog_id], expected=1)
+        # Refuse only the synthetic PR request, after the actual Git push.
+        environment["SCRATCHPAD_CANARY_FAIL_PR_CREATE"] = "1"
+        try:
+            interrupted = run(["promote", "submit", catalog_id, "--yes"], expected=1)
+        finally:
+            environment.pop("SCRATCHPAD_CANARY_FAIL_PR_CREATE", None)
+        pending = plans.read(catalog_id)
+        if (
+            "Publication incomplete" not in interrupted.stderr
+            or pending.state != "pushed"
+            or not pending.branch
+            or not pending.publication_commit
+        ):
+            raise AssertionError("catalog CLI did not record its partial publication")
+        remote_head = _checked(
+            ["git", "--git-dir", str(remote), "rev-parse", pending.branch],
+            cwd=base, environment=environment,
+        ).strip()
+        if remote_head != pending.publication_commit:
+            raise AssertionError("saved publication commit differs from remote branch")
+        if run(["promote", "preview", catalog_id]).stdout != catalog_preview.stdout:
+            raise AssertionError("recovery preview differs from the originally reviewed diff")
+        if pending.branch not in run(["promote", "list"]).stdout:
+            raise AssertionError("incomplete publication is not discoverable through CLI")
+        # Each run() launches a fresh CLI process with no previous in-memory plan.
         run(["promote", "submit", catalog_id, "--yes"])
         published = plans.read(catalog_id)
-        if not published.branch or published.state != "submitted":
-            raise AssertionError("catalog CLI plan did not record submission")
+        if (
+            published.state != "submitted"
+            or published.branch != pending.branch
+            or published.publication_commit != remote_head
+            or _checked(
+                ["git", "--git-dir", str(remote), "rev-parse", published.branch],
+                cwd=base, environment=environment,
+            ).strip() != remote_head
+        ):
+            raise AssertionError("catalog CLI recovery did not retain the exact publication commit")
         committed_readme = remote_bytes(published.branch, "README.md")
         if readme_outside_index(committed_readme.decode("utf-8")) != readme_outside_index(
             base_readme.decode("utf-8")
