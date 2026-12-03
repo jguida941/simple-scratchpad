@@ -63,19 +63,37 @@ name = "project-a"
 repository = "owner/project-a"
 directory = "docs/notes"
 base_branch = "main"
+catalog_path = "README.md"
+catalog_marker = "scratchpad"
+catalog_format = "both"
+catalog_create = false
+catalog_preserve_categories = true
 ```
+
+This example assumes the destination README already contains the matching `scratchpad`
+marker pair. For initial creation, review the instructions in
+[GitHub publishing](github-promotions.md#destination-readme-and-catalog-indexes).
 
 ## Safer updates from the app
 
-The desktop Settings dialog edits common settings as controls: default mode, enabled modes,
-categories, theme, editor text size (`font_scale`), interface scale, GitHub destinations, and
-catalog projections. Guided settings separates Appearance, Workspace, Shortcuts, GitHub, and Catalogs; Advanced TOML exposes
-the complete TOML for templates, shortcuts, and saved views.
+Desktop and browser Settings expose the shared workspace configuration in separate sections:
 
-![Guided desktop Settings with separate Appearance, Shortcuts, GitHub, and Catalogs task pages](images/gui-settings.png)
+| Section | Controls |
+| --- | --- |
+| Appearance | Theme, editor text size, interface scale |
+| Workspace | Enabled views, default view, folder categories |
+| Shortcuts | Command shortcut overrides |
+| GitHub | Named destinations, note folders, catalog policy |
+| Catalogs | Local Markdown projections and filters |
+| Advanced TOML | Complete validated configuration |
+
+The Default view must name an enabled mode. It determines the initial navigation view;
+the previous Qt window layout does not override it.
+
+![Guided desktop Settings with separate Appearance, Workspace, Shortcuts, GitHub, and Catalogs pages](images/gui-settings.png)
 
 Editor text size changes note, code, and preview content. Interface scale changes application chrome
-such as navigation and toolbar labels. Keeping them independent lets a note use large reading text
+such as navigation, toolbar icons, and dialog controls. Keeping them independent lets a note use large reading text
 without turning every command and dialog into an oversized control.
 
 The CLI handles targeted updates without opening a text editor:
@@ -92,8 +110,8 @@ Use `scratchpad config edit` for the complete file. Scratchpad opens a temporary
 then `EDITOR`, validates the result, writes a backup, and atomically replaces the live configuration
 only when the edited document is valid.
 
-The browser workbench offers a validated configuration editor. Invalid content does not replace the
-current file.
+The browser workbench also provides guided settings and a validated TOML editor. In either
+interface, invalid content does not replace the current file.
 
 ## GitHub destinations
 
@@ -114,6 +132,8 @@ and base branch. Its name is only a unique local label; changing the name does n
 repository or folder. The desktop chooser requires an explicit folder selection, including an
 explicit **Repository root** choice, and can edit existing destinations with the same API-backed
 controls. Authentication remains owned by the GitHub CLI; secrets never enter this file.
+Browser Settings supports entering the same fields directly. Changes to a saved destination
+do not rewrite the destination already captured in an incomplete publication.
 
 ### Optional destination catalogs
 

@@ -1,7 +1,17 @@
 # Catalogs and projections
 
-Artifacts can live in one Scratchpad workspace while appearing in several useful Markdown indexes.
-The source file is authoritative; every catalog is a rebuildable projection.
+A catalog is a generated Markdown list of links to files. The source artifact is authoritative;
+the catalog can be regenerated. Scratchpad has two separate kinds of catalog:
+
+| Local workspace catalogs | Destination repository catalogs |
+| --- | --- |
+| Generated from files in your selected workspace | Generated from files in the destination note folder |
+| Can filter by artifact kind and tags | Can filter by Markdown or plain-text format and preserve folder categories |
+| Updated as you capture or organize files | Updated with selected notes in a reviewed draft PR |
+| Configured under local projections | Configured per saved GitHub destination |
+
+Local catalogs do not get copied into another repository as part of catalog generation.
+For remote indexes, see [GitHub publishing](github-promotions.md#destination-readme-and-catalog-indexes).
 
 ## Common layouts
 
@@ -53,7 +63,9 @@ both. `summary` style limits a view to its first eight matching artifacts; `full
 
 ## Marker ownership
 
-Each projection owns only its marker block:
+A marker is an invisible Markdown comment that identifies the region Scratchpad may manage.
+The marker ID names the region, not an artifact category. For example, the ID `research`
+identifies this block:
 
 ```markdown
 <!-- SCRATCHPAD_PROJECTION_START:research -->
@@ -63,9 +75,12 @@ generated links only
 <!-- SCRATCHPAD_PROJECTION_END:research -->
 ```
 
-The legacy README projection uses `SCRATCHPAD_INDEX_START` and `SCRATCHPAD_INDEX_END`. Scratchpad
-preserves every byte before and after either marker pair—including trailing spaces and multiple final
-newlines. It refuses missing, duplicate, reversed, or malformed marker ownership instead of guessing.
+The special `legacy-readme` ID for `README.md` uses the original marker pair
+`SCRATCHPAD_INDEX_START` and `SCRATCHPAD_INDEX_END`. When replacing an existing valid
+block, Scratchpad preserves the bytes before and after it, including trailing spaces and
+final newlines. A configured local projection can append a new block when both markers
+are absent. Remote catalogs require explicit permission to create a missing block.
+An incomplete, duplicated, or reversed pair is refused instead of guessed.
 
 Create, edit, move, trash, restore, and reindex refresh every configured projection. If an artifact
 mutation succeeds but a projection update fails, the CLI reports both facts and leaves the canonical

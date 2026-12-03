@@ -154,21 +154,31 @@ Stop updating a projection while leaving its existing marker block untouched.
 
 scratchpad promote prepare
 
-Prepare a recoverable bundle from one or more paths for `--destination`; `--directory` can override
-the configured directory for this plan.
+Prepare a recoverable bundle from one or more paths for `--destination`. The optional
+`--directory` can override a notes-only destination; a catalog-enabled destination must
+use its configured note directory. Preparation does not publish.
 
 scratchpad promote preview
 
-Clone the destination, bind its HEAD, and print/store the exact unified diff.
+For a new publication, check out the destination base, bind its branch, HEAD, staged Git tree
+and diff, then print/store the exact diff. For an incomplete publication, return the saved
+review without rebuilding it.
 
 scratchpad promote submit
 
-After review, verify the source, destination revision, and exact diff again, then create a draft pull
-request. Requires `--yes`.
+After review, verify the source, destination revision, staged tree and exact diff again.
+Save the exact publication commit before pushing a separate branch, then create and verify
+the matching draft PR. Requires `--yes`. If submission is incomplete, repeat this command
+with the same plan ID to reconcile its saved commit rather than create a different one.
 
 scratchpad promote list
 
-List recoverable promotion plans and states.
+List saved plans and states: `prepared`, `previewed`, `publishing`, `pushed`, or
+`submitted`. Incomplete confirmed publications include their branch and commit. See
+[publication recovery](github-promotions.md#resume-an-incomplete-publication).
 
 Use `scratchpad COMMAND --help` at any level for positional argument details and current option
 choices.
+
+The repository launcher also provides installation, status, and uninstall commands. These
+are not installed `scratchpad` commands; see [Installation and launch](installation.md).

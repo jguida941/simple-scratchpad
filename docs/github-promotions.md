@@ -1,13 +1,17 @@
 # GitHub promotions
 
-A promotion copies reviewed Scratchpad material into another repository through a draft pull
-request. It does not move or delete the source artifact.
+A publication (called a promotion in the CLI) copies selected files into another repository
+through a reviewed draft pull request. Your source files stay in your local workspace.
+
+Set up each project once as a saved destination. You can then send notes from the same
+workspace to different repositories without switching workspaces or manually editing
+their README indexes.
 
 ## Requirements
 
 - Git is installed.
 - [GitHub CLI](https://cli.github.com/) is installed and authenticated.
-- The configured account can clone and push to the destination repository.
+- The configured account can clone, push a branch, and create a draft PR in the destination repository.
 - A named destination exists in `scratchpad.toml`.
 
 ```console
@@ -24,26 +28,54 @@ advanced/offline setup.
 In the desktop chooser, **Saved name** is only a local label such as `course-notes`; it does not
 derive or change the selected repository. Choose the repository, branch, and folder independently.
 No folder is preselected. To target the top level, deliberately choose **Repository root (explicit)**.
-Settings also lets you edit an existing saved destination, and the GitHub view displays every choice
-as `saved name` followed by `OWNER/REPO/folder` so similarly named targets cannot be confused.
+Settings also lets you edit an existing saved destination. The publication view shows a saved
+name and the actual repository, base branch, and folder separately. In the browser, enter the
+same destination details directly under Settings → GitHub.
+
+## Publish from the app
+
+1. Open **Send to GitHub** and choose the saved destination.
+2. Select one or more files and click **Prepare exact changes**.
+3. Inspect the destination and the complete diff, including any generated index.
+4. Create the draft PR and confirm. Open the resulting PR on GitHub to review it.
+
+The publication branch and draft PR are not a merge into the destination branch. Review
+and merge the PR separately if the changes belong there.
 
 ![GitHub publication view with a saved repository, selected workspace notes, and exact-diff area](images/gui-github.png)
 
 ## Destination README and catalog indexes
 
-Leave the catalog file empty to keep the original notes-only behavior. To maintain an index
-in the destination repository, edit its saved destination in desktop Settings or local web
-Settings. Select a Markdown file such as `README.md` or `docs/INDEX.md`, choose a marker
-ID, and choose whether to include Markdown, plain text, or both. Turn on **Allow creating
-a new managed index block** only when you want Scratchpad to append its own block to a
-file that does not already have the selected markers.
+Leave the catalog file empty to publish notes without updating a remote index. To maintain
+a remote index, edit the saved destination in Settings → GitHub.
+
+| Setting | Example | Purpose |
+| --- | --- | --- |
+| Destination folder | `docs/notes` | Where the selected files go |
+| Catalog file | `README.md` | Markdown document that holds the generated links |
+| Marker ID | `scratchpad` | Which section of that document Scratchpad manages |
+| Include files | Markdown and text | Which file formats enter the index |
+| Allow creating a new managed index block | Enabled for a new block | Permission to append the marker block when absent |
+| Preserve note categories | Enabled | Retain source folder paths and group links by category |
+
+The marker ID is not a category. You can use one ID for a block that contains Ideas,
+Research, and Tasks together. For the ID `scratchpad`, the generated links go between:
+
+```markdown
+<!-- SCRATCHPAD_PROJECTION_START:scratchpad -->
+
+<!-- SCRATCHPAD_PROJECTION_END:scratchpad -->
+```
+
+Handwritten text stays outside those markers. Leave creation disabled when the correct
+block already exists. Enable it only if you intend to create a new block.
 
 For the CLI, configure the same options when adding a destination:
 
 ```console
 scratchpad config destination add work owner/project --directory docs/notes \
-  --base-branch develop --catalog-path README.md --catalog-marker project-notes \
-  --catalog-format both --catalog-create
+  --base-branch main --catalog-path README.md --catalog-marker project-notes \
+  --catalog-format both --catalog-create --preserve-categories
 ```
 
 The index scans the configured destination note directory after applying the selected
@@ -75,7 +107,7 @@ or remove previously published flat files. Review the exact preview before publi
 
 ```console
 scratchpad config destination add work owner/project --directory docs/notes \
-  --base-branch develop --catalog-path README.md --catalog-marker legacy-readme \
+  --base-branch main --catalog-path README.md --catalog-marker legacy-readme \
   --preserve-categories
 ```
 
@@ -89,7 +121,7 @@ preview again. Nothing is pushed when the combined changes are empty.
 Prepare a recoverable bundle:
 
 ```console
-scratchpad promote prepare --destination course \
+scratchpad promote prepare --destination work \
   research/control-flow.md ideas/debugging-checklist.md
 ```
 
@@ -102,8 +134,8 @@ Clone the destination and print the exact diff:
 scratchpad promote preview 20260815T120000Z-a1b2c3d4e5
 ```
 
-The preview checks out the configured destination base branch and binds its name, HEAD, and
-the diff hash. When no base branch is configured, the preview resolves the repository's default
+The preview checks out the configured destination base branch and binds its name, HEAD,
+staged Git tree, and diff hash. When no base branch is configured, the preview resolves the repository's default
 branch and pins that branch for submission. The desktop prepared state and final Cancel-default
 confirmation repeat the exact repository, branch, folder, and target filenames.
 Review the complete output. Preparing a plan alone cannot submit it.
@@ -120,7 +152,7 @@ Before writing, Scratchpad verifies that:
 - every promotion payload still matches;
 - the checked-out branch is the previewed destination base and its HEAD still equals the
   previewed revision;
-- the newly calculated diff exactly matches the preview hash;
+- the newly calculated staged Git tree and diff exactly match the reviewed values;
 - no two selected artifacts resolve to the same target filename;
 - the destination actually has content changes.
 
@@ -143,9 +175,10 @@ The plan states are:
 | `submitted` | The exact draft PR has been verified and its URL recorded. |
 
 If publication is incomplete, **resume the same plan rather than preparing another one**.
-In the desktop Send to GitHub view choose **Resume incomplete publication**, inspect the saved
-preview, and confirm. The browser workbench offers the same recovery choice. Both interfaces
-display the saved destination and reviewed files instead of the editable destination picker.
+In the desktop Send to GitHub view choose **Resume incomplete publication**. In the browser,
+select the incomplete publication and click **Resume saved publication**. Inspect the saved
+preview and confirm. Both interfaces display the saved destination and reviewed files
+instead of the editable destination picker, even if the current destination settings differ.
 Use **Back to new publication** to leave recovery without changing the saved plan. In the CLI:
 
 ```console
@@ -165,11 +198,7 @@ change can still require owner intervention. The plan is retained instead of sil
 overwriting the branch. An orphan branch from an older version without a saved intent is
 not adopted automatically; inspect and resolve it before preparing a new publication.
 
-List recoverable plans and their states with:
-
-```console
-scratchpad promote list
-```
+For failure diagnosis and older orphan branches, see [Troubleshooting](troubleshooting.md#github-publication-failed-or-was-interrupted).
 
 GitHub credentials remain in the GitHub CLI credential store, not `scratchpad.toml` or promotion
 manifests. CI can run Scratchpad checks and canaries, but publishing to someone else's repository
