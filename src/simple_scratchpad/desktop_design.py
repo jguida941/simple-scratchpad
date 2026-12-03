@@ -316,20 +316,15 @@ QLabel#localBadge {{
     padding: 0;
 }}
 QLabel#kindBadge {{
-    background: {theme.surface_raised};
-    border: 1px solid {theme.border};
+    background: {theme.accent};
+    border: 1px solid {theme.accent};
     border-radius: {theme.radius_control}px;
-    color: {theme.text_secondary};
+    color: {theme.text_inverse};
     font-size: {small}px;
+    font-weight: 700;
     min-height: {action_control_height}px;
     max-height: {action_control_height}px;
     padding: 0 {GRID}px;
-}}
-QLabel#kindBadge {{
-    background: {theme.accent};
-    border-color: {theme.accent};
-    color: {theme.text_inverse};
-    font-weight: 700;
 }}
 QLineEdit,
 QComboBox,
