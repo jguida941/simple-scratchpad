@@ -5,7 +5,7 @@ import subprocess
 
 import pytest
 
-from simple_scratchpad.github_api import (
+from nodepad.github_api import (
     REPOSITORIES_ENDPOINT,
     GitHubApiClient,
     GitHubApiError,

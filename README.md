@@ -1,45 +1,50 @@
-# Simple Scratchpad
+# NodePad
 
-[![CI](https://github.com/jguida941/simple-scratchpad/actions/workflows/ci.yml/badge.svg)](https://github.com/jguida941/simple-scratchpad/actions/workflows/ci.yml)
+[![CI](https://github.com/jguida941/NodePad/actions/workflows/ci.yml/badge.svg)](https://github.com/jguida941/NodePad/actions/workflows/ci.yml)
 
-Keep notes, tasks, code snippets, and research for all your projects in one place.
-Simple Scratchpad lets you capture and search your work, automatically build linked
-Markdown indexes, and publish selected notes to different GitHub repositories through
-reviewed draft pull requests.
+NodePad is a local-first document hub for organizing and publishing documents across multiple GitHub repositories.
+Keep notes, tasks, code snippets, and research in one workspace, then send selected
+documents to a saved repository without opening or switching between project checkouts.
+
+Choose a repository, branch, and folder once. NodePad can publish your files, preserve
+their categories, and update the destination README or a separate Markdown index in the
+same draft pull request. Review the exact changes before publishing; your original files
+stay local and the destination branch is not changed by publication.
 
 Use the desktop app, local browser interface, or command line. Your notes are ordinary
-Markdown and plain-text files that remain readable without Scratchpad.
+Markdown and plain-text files that remain readable without NodePad.
 
-![Simple Scratchpad desktop workbench showing a searchable collection and Markdown preview](docs/images/gui-overview.png)
+![NodePad demo showing a note capture, the reviewed README and note changes, and the resulting GitHub draft pull request](docs/images/nodepad-demo.gif)
+
+[See the demo pull request on GitHub](https://github.com/jguida941/nodepad-demo-documents/pull/1)
 
 ## How it works
 
 Suppose you work on several repositories. Instead of opening each project whenever
-you have an idea, capture it in Scratchpad and choose where it belongs.
+you have an idea, capture it in NodePad and choose where it belongs.
 
 - **Capture and organize**: keep project notes, tasks, snippets, and research in a
   searchable workspace.
-- **Build indexes**: maintain an `INDEX.md`, filtered catalogs, or an index inside
-  an existing README without changing its handwritten content.
-- **Publish to GitHub**: select a saved repository, branch, and folder, review the
-  changes, then create a draft pull request. Your original notes stay in place.
+- **Build indexes**: maintain a local `INDEX.md`, filtered catalogs, or a generated
+  section inside an existing README.
+- **Publish to GitHub**: select a saved destination, optionally update its index,
+  and create a reviewed draft PR. Your original notes stay in place.
 
-[Catalogs and README indexes](docs/catalogs.md) · [GitHub publishing](docs/github-promotions.md)
-
-Indexes are generated for the selected local workspace. Publishing to another repository
-does not yet regenerate its remote README or catalog.
+[Catalogs and README indexes](docs/catalogs.md) · [GitHub publishing and recovery](docs/github-promotions.md)
 
 ## Install and start
 
 Requires Python 3.10 through 3.14 on macOS, Windows, or Linux.
 
 ```sh
-git clone https://github.com/jguida941/simple-scratchpad.git
-cd simple-scratchpad
+git clone https://github.com/jguida941/NodePad.git
+cd NodePad
 python run.py
 ```
 
-The bootstrap sets up a local virtual environment and opens the desktop app.
+The bootstrap creates or reuses a checkout-local virtual environment. Use
+`python run.py status` to inspect it and `python run.py uninstall` to preview dependency
+removal. See [installation and cleanup](docs/installation.md#inspect-and-reclaim-dependency-storage).
 
 | Interface | Launch |
 | --- | --- |
@@ -55,16 +60,16 @@ The bootstrap sets up a local virtual environment and opens the desktop app.
 - [CLI reference](docs/cli.md): commands, scripting, and automation.
 - [Configuration](docs/configuration.md): workspace presets, templates, modes, and destinations.
 - [Catalogs and indexes](docs/catalogs.md): generated Markdown indexes, filters, and README ownership.
-- [GitHub publishing](docs/github-promotions.md): destination setup, exact previews, and draft PRs.
+- [GitHub publishing](docs/github-promotions.md): destination setup, category indexes, and recovery.
 - [Troubleshooting](docs/troubleshooting.md): diagnostics and recovery.
 - [Development](docs/development.md): architecture, safety guarantees, tests, and CI.
 
 ## Live artifact index
 
-Scratchpad generates the links below from the artifacts in this repository.
+NodePad generates the links below from the artifacts in this repository.
 
-<!-- SCRATCHPAD_INDEX_START -->
+<!-- NODEPAD_INDEX_START -->
 
 _No notes captured yet._
 
-<!-- SCRATCHPAD_INDEX_END -->
+<!-- NODEPAD_INDEX_END -->

@@ -11,26 +11,26 @@ pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from simple_scratchpad import CreateNoteRequest, ScratchpadRepository
-from simple_scratchpad.github_api import (
+from nodepad import CreateNoteRequest, NodePadRepository
+from nodepad.github_api import (
     GitHubAccount,
     GitHubDirectory,
     GitHubRepository,
 )
-from simple_scratchpad.gui import (
+from nodepad.gui import (
     CaptureDialog,
     MainWindow,
     SettingsDialog,
     prepare_gui_repository,
     resolve_gui_root,
 )
-from simple_scratchpad.models import GitHubDestination, PromotionFile, PromotionPlan
-from simple_scratchpad.qt_github import GitHubDestinationDialog
+from nodepad.models import GitHubDestination, PromotionFile, PromotionPlan
+from nodepad.qt_github import GitHubDestinationDialog
 
 
 @pytest.mark.gui
 def test_gui_capture_search_preview_move_trash_restore_and_maintenance(qtbot, tmp_path, monkeypatch):
-    repo = ScratchpadRepository(tmp_path)
+    repo = NodePadRepository(tmp_path)
     repo.initialize("GUI")
     dialog = CaptureDialog()
     qtbot.addWidget(dialog)
@@ -76,7 +76,7 @@ def test_gui_capture_search_preview_move_trash_restore_and_maintenance(qtbot, tm
 
 @pytest.mark.gui
 def test_gui_empty_confirmation_and_external_open_calls(qtbot, tmp_path, monkeypatch):
-    repo = ScratchpadRepository(tmp_path)
+    repo = NodePadRepository(tmp_path)
     repo.initialize()
     note = repo.create(CreateNoteRequest("ideas", "Open Me"))
     window = MainWindow(repo)
@@ -103,7 +103,7 @@ def test_gui_empty_confirmation_and_external_open_calls(qtbot, tmp_path, monkeyp
 def test_github_submission_confirmation_names_the_exact_repository_folder_and_files(
     qtbot, tmp_path, monkeypatch
 ):
-    repo = ScratchpadRepository(tmp_path)
+    repo = NodePadRepository(tmp_path)
     repo.initialize("Exact GitHub confirmation")
     note = repo.create(CreateNoteRequest("ideas", "Confirm target", "Body"))
     window = MainWindow(repo)
@@ -142,7 +142,7 @@ def test_github_submission_confirmation_names_the_exact_repository_folder_and_fi
 def test_gui_prepares_the_selected_github_destination_folder(
     qtbot, tmp_path, monkeypatch
 ):
-    repo = ScratchpadRepository(tmp_path)
+    repo = NodePadRepository(tmp_path)
     repo.initialize("Selected GitHub destination")
     note = repo.create(CreateNoteRequest("ideas", "Exact UI target", "Body"))
     repo.projection_manager.config.add_destination(
@@ -170,7 +170,7 @@ def test_gui_prepares_the_selected_github_destination_folder(
 
 @pytest.mark.gui
 def test_gui_protects_unsaved_edits_when_switching_notes(qtbot, tmp_path, monkeypatch):
-    repo = ScratchpadRepository(tmp_path)
+    repo = NodePadRepository(tmp_path)
     repo.initialize()
     first = repo.create(CreateNoteRequest("ideas", "First", "original first"))
     second = repo.create(CreateNoteRequest("ideas", "Second", "original second"))
@@ -201,7 +201,7 @@ def test_gui_protects_unsaved_edits_when_switching_notes(qtbot, tmp_path, monkey
         ("no-readme", False),
     ],
 )
-def test_gui_uses_cwd_only_when_it_is_an_initialized_scratchpad(
+def test_gui_uses_cwd_only_when_it_is_an_initialized_workspace(
     qtbot, tmp_path, monkeypatch, state: str, selects_cwd: bool
 ):
     cwd = tmp_path / "cwd"
@@ -209,17 +209,17 @@ def test_gui_uses_cwd_only_when_it_is_an_initialized_scratchpad(
     cwd.mkdir()
     chooser_target.mkdir()
     if state == "initialized":
-        ScratchpadRepository(cwd).initialize()
+        NodePadRepository(cwd).initialize()
     elif state == "markerless":
         (cwd / "README.md").write_text("# Ordinary project\n", encoding="utf-8")
     elif state == "malformed":
         (cwd / "README.md").write_text(
-            "# Broken Scratchpad\n\n<!-- SCRATCHPAD_INDEX_START -->\n",
+            "# Broken NodePad\n\n<!-- NODEPAD_INDEX_START -->\n",
             encoding="utf-8",
         )
     settings = QtCore.QSettings(str(tmp_path / "settings.ini"), QtCore.QSettings.IniFormat)
     monkeypatch.chdir(cwd)
-    monkeypatch.delenv("SCRATCHPAD_ROOT", raising=False)
+    monkeypatch.delenv("NODEPAD_ROOT", raising=False)
     chooser_calls = []
 
     def choose(*_args):
@@ -243,14 +243,14 @@ def test_gui_bootstrap_preserves_an_already_current_legacy_checkout(tmp_path, mo
     readme = root / "README.md"
     original = (
         b"# Existing project\n\nOwner bytes.  \n\n"
-        b"<!-- SCRATCHPAD_INDEX_START -->\n\n"
+        b"<!-- NODEPAD_INDEX_START -->\n\n"
         b"_No notes captured yet._\n\n"
-        b"<!-- SCRATCHPAD_INDEX_END -->\n"
+        b"<!-- NODEPAD_INDEX_END -->\n"
     )
     readme.write_bytes(original)
     settings = QtCore.QSettings(str(tmp_path / "settings.ini"), QtCore.QSettings.IniFormat)
     monkeypatch.chdir(root)
-    monkeypatch.delenv("SCRATCHPAD_ROOT", raising=False)
+    monkeypatch.delenv("NODEPAD_ROOT", raising=False)
     monkeypatch.setattr(
         QtWidgets.QFileDialog,
         "getExistingDirectory",
@@ -262,7 +262,7 @@ def test_gui_bootstrap_preserves_an_already_current_legacy_checkout(tmp_path, mo
 
     assert repository.root == root.resolve()
     assert readme.read_bytes() == original
-    assert not (root / "scratchpad.toml").exists()
+    assert not (root / "nodepad.toml").exists()
     assert not [item for item in repository.doctor() if item.level == "error"]
 
 
@@ -278,9 +278,9 @@ def test_intentionally_selected_markerless_root_is_initialized_without_losing_ow
     settings = QtCore.QSettings(str(tmp_path / "settings.ini"), QtCore.QSettings.IniFormat)
     explicit = str(root) if selection == "explicit" else None
     if selection == "environment":
-        monkeypatch.setenv("SCRATCHPAD_ROOT", str(root))
+        monkeypatch.setenv("NODEPAD_ROOT", str(root))
     else:
-        monkeypatch.delenv("SCRATCHPAD_ROOT", raising=False)
+        monkeypatch.delenv("NODEPAD_ROOT", raising=False)
     monkeypatch.setattr(
         QtWidgets.QFileDialog,
         "getExistingDirectory",
@@ -295,7 +295,7 @@ def test_intentionally_selected_markerless_root_is_initialized_without_losing_ow
 
 @pytest.mark.gui
 def test_guided_settings_preserve_legacy_projection_and_owner_bytes(qtbot, tmp_path):
-    repo = ScratchpadRepository(tmp_path)
+    repo = NodePadRepository(tmp_path)
     repo.initialize("Legacy")
     original = repo.readme.read_bytes()
     dialog = SettingsDialog(repo.projection_manager.config)
@@ -427,7 +427,7 @@ def test_github_destination_setup_uses_api_choices_instead_of_blank_path_cells(
     assert renamed.repository == "octocat/notes"
     assert renamed.directory == "docs/notes"
 
-    repository = ScratchpadRepository(tmp_path)
+    repository = NodePadRepository(tmp_path)
     repository.initialize("Settings")
     settings = SettingsDialog(
         repository.projection_manager.config,
@@ -443,3 +443,180 @@ def test_github_destination_setup_uses_api_choices_instead_of_blank_path_cells(
         assert table.verticalHeader().isHidden()
         assert not table.showGrid()
         assert table.currentItem() is None
+
+
+@pytest.mark.gui
+@pytest.mark.parametrize("preserve_categories", [False, True])
+def test_qt_catalog_configuration_preview_and_submission_use_shared_service(
+    qtbot, tmp_path, monkeypatch, preserve_categories
+):
+    from promotion_support import LocalGitHub
+    from test_destination_catalog import seed_catalog
+
+    class FakeGitHub:
+        def account(self):
+            return GitHubAccount("octocat", "The Octocat")
+
+        def repositories(self):
+            return (GitHubRepository("owner/project", "release/notes", True, False, True),)
+
+        def branches(self, repository):
+            return ("main", "release/notes")
+
+        def directories(self, repository, branch):
+            return (GitHubDirectory(""), GitHubDirectory("docs"))
+
+    remote = LocalGitHub(tmp_path)
+    seed_catalog(remote)
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    repo = NodePadRepository(workspace)
+    repo.initialize("Qt destination catalog")
+    note = repo.create(CreateNoteRequest("ideas", "Qt note", "Body"))
+    research = repo.create(CreateNoteRequest("research", "Qt research", "Research"))
+    settings = SettingsDialog(repo.projection_manager.config, github_client=FakeGitHub())
+    qtbot.addWidget(settings)
+
+    def enter_catalog(dialog):
+        dialog.refresh_repositories()
+        dialog.repository.setCurrentIndex(0)
+        dialog.name.setText("work")
+        dialog.branch.setCurrentText("release/notes")
+        dialog.directory.setCurrentIndex(dialog.directory.findData("docs"))
+        dialog.use_existing_readme_index.click()
+        assert dialog.catalog_path.text() == "README.md"
+        assert dialog.catalog_marker.text() == "legacy-readme"
+        assert not dialog.catalog_create.isChecked()
+        dialog.catalog_marker.setText("notes")
+        assert dialog.catalog_create.isEnabled()
+        assert dialog.catalog_preserve_categories.isEnabled()
+        dialog.catalog_preserve_categories.setChecked(preserve_categories)
+        dialog.save_button.click()
+        return dialog.result()
+
+    monkeypatch.setattr(GitHubDestinationDialog, "exec", enter_catalog)
+    settings.add_destination_button.click()
+    settings.save()
+    saved = repo.projection_manager.config.load().destination("work")
+    assert saved.catalog_path == "README.md"
+    assert saved.catalog_marker == "notes"
+    assert saved.catalog_preserve_categories is preserve_categories
+    assert not saved.catalog_create
+    assert saved.base_branch == "release/notes"
+    reopened = SettingsDialog(repo.projection_manager.config, github_client=FakeGitHub())
+    qtbot.addWidget(reopened)
+    assert reopened.destinations.item(0, 4).text() == "README.md"
+    reopened.save()
+    assert repo.projection_manager.config.load().destination("work") == saved
+
+    window = MainWindow(repo)
+    qtbot.addWidget(window)
+    window.promotions.runner = remote
+
+    def unexpected_error(title, message):
+        pytest.fail(f"{title}: {message}")
+
+    monkeypatch.setattr(window, "_error", unexpected_error)
+    window.refresh_destinations()
+    assert window.promotion_panel.check_note(note.path)
+    selector = window.promotion_panel.note_selector
+    for row in range(selector.count()):
+        item = selector.item(row)
+        if item.data(QtCore.Qt.UserRole) == research.path.as_posix():
+            item.setCheckState(QtCore.Qt.Checked)
+    assert set(window.promotion_panel.selected_paths()) == {note.path, research.path}
+    window.prepare_promotion()
+    preview = window.promotion_preview.toPlainText()
+    assert "+++ b/README.md" in preview
+    idea_path = "docs/ideas/qt-note.md" if preserve_categories else "docs/qt-note.md"
+    research_path = "docs/research/qt-research.md" if preserve_categories else "docs/qt-research.md"
+    assert f"+++ b/{idea_path}" in preview
+    assert f"+++ b/{research_path}" in preview
+    if preserve_categories:
+        assert "+### Ideas" in preview
+        assert "+### Research" in preview
+    assert "Catalog: README.md" in window.promotion_panel.preview_state.text()
+
+    messages = []
+
+    def cancel(_parent, _title, message, *_args):
+        messages.append(message)
+        return QtWidgets.QMessageBox.Cancel
+
+    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", cancel)
+    window.submit_promotion()
+    assert "README.md (generated catalog)" in messages[0]
+    remote.assert_no_publication()
+
+    monkeypatch.setattr(
+        QtWidgets.QMessageBox, "warning", lambda *_args: QtWidgets.QMessageBox.Yes
+    )
+    window.submit_promotion()
+    submitted = window.promotions.read(window._promotion_id)
+    assert submitted.state == "submitted"
+    readme = remote.git("show", f"{submitted.branch}:README.md")
+    assert f"[Qt note]({idea_path})" in readme
+    assert f"[Qt research]({research_path})" in readme
+    if preserve_categories:
+        assert "### Ideas" in readme
+        assert "### Research" in readme
+    assert not window.submit_promotion_button.isEnabled()
+
+
+@pytest.mark.gui
+def test_qt_resume_reopens_saved_preview_after_process_restart(qtbot, tmp_path, monkeypatch):
+    from test_promotion_recovery import pushed_plan, push_count
+
+    remote, service, saved = pushed_plan(tmp_path)
+    pushes = push_count(remote)
+    config = service.application.config
+    config.add_destination(GitHubDestination("other", "owner/other", "elsewhere", "main"))
+    window = MainWindow(service.application.repository)
+    qtbot.addWidget(window)
+    window.promotions.runner = remote
+    window.activate_view("promotions")
+    window.promotion_destination.setCurrentIndex(window.promotion_destination.findData("other"))
+    assert window.promotion_destination.currentData() == "other"
+    assert not window.promotion_panel.recover_button.isHidden()
+
+    monkeypatch.setattr(
+        QtWidgets.QInputDialog, "getItem",
+        lambda _parent, _title, _prompt, labels, *_args: (labels[0], True),
+    )
+    window.promotion_panel.recover_button.click()
+    assert window._promotion_id == saved.id
+    assert window.promotion_preview.toPlainText() == service.reviewed_preview(saved.id)
+    assert "Incomplete publication (pushed)" in window.promotion_panel.preview_state.text()
+    assert window.submit_promotion_button.text().startswith("Resume")
+    panel = window.promotion_panel
+    assert panel.setup_pages.currentWidget() is panel.saved_setup
+    assert saved.destination.repository in panel.saved_details.text()
+    assert "owner/other" not in panel.saved_details.text()
+    assert [panel.saved_files.item(i).text() for i in range(panel.saved_files.count())] == [
+        item.target_path.as_posix() for item in saved.files
+    ]
+    panel.new_publication_button.click()
+    assert panel.setup_pages.currentIndex() == 0
+    assert window.promotion_destination.currentData() == "other"
+    assert not window.submit_promotion_button.isEnabled()
+    panel.recover_button.click()
+    assert window._promotion_id == saved.id
+
+    messages = []
+
+    def confirm(_parent, _title, message, *_args):
+        messages.append(message)
+        return QtWidgets.QMessageBox.Yes
+
+    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", confirm)
+    monkeypatch.setattr(window, "_error", lambda title, message: pytest.fail(f"{title}: {message}"))
+    window.submit_promotion()
+    assert saved.publication_commit in messages[0]
+    assert saved.destination.repository in messages[0]
+    assert "owner/other" not in messages[0]
+    submitted = window.promotions.read(saved.id)
+    assert submitted.state == "submitted"
+    assert submitted.publication_commit == saved.publication_commit
+    assert push_count(remote) == pushes
+    assert len(remote.pull_requests) == 1
+    assert window.promotion_panel.recover_button.isHidden()

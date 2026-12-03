@@ -97,7 +97,7 @@ def test_trash_screenshot_transcript_redacts_run_specific_entry_identifier():
     )
 
     assert entry_id not in transcript
-    assert "$ scratchpad trash restore <entry-id>" in transcript
+    assert "$ nodepad trash restore <entry-id>" in transcript
     assert "Trashed ideas/example.md as <entry-id>" in transcript
     assert "<entry-id> - ideas/example.md" in transcript
     assert "<deleted-at>" in transcript

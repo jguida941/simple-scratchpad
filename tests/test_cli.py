@@ -5,10 +5,10 @@ from pathlib import Path
 import subprocess
 import sys
 
-from simple_scratchpad import ScratchpadRepository
-from simple_scratchpad import cli as cli_module
-from simple_scratchpad.cli import resolve_root
-from simple_scratchpad.github_api import (
+from nodepad import NodePadRepository
+from nodepad import cli as cli_module
+from nodepad.cli import resolve_root
+from nodepad.github_api import (
     GitHubAccount,
     GitHubDirectory,
     GitHubRepository,
@@ -22,7 +22,7 @@ def run_cli(root: Path, *args: str, input_text: str | None = None, extra_env: di
     env["PYTHONPATH"] = str(ROOT / "src")
     env.update(extra_env or {})
     return subprocess.run(
-        [sys.executable, "-m", "simple_scratchpad.cli", "--root", str(root), *args],
+        [sys.executable, "-m", "nodepad.cli", "--root", str(root), *args],
         input=input_text,
         text=True,
         capture_output=True,
@@ -89,7 +89,7 @@ def test_cli_trash_empty_refuses_devnull_and_preserves_entries(tmp_path: Path):
         [
             sys.executable,
             "-m",
-            "simple_scratchpad.cli",
+            "nodepad.cli",
             "--root",
             str(tmp_path),
             "trash",
@@ -139,17 +139,17 @@ def test_root_precedence(tmp_path: Path, monkeypatch):
     for path in (explicit, environment, default, cwd):
         path.mkdir()
     monkeypatch.chdir(cwd)
-    monkeypatch.setenv("SCRATCHPAD_ROOT", str(environment))
+    monkeypatch.setenv("NODEPAD_ROOT", str(environment))
     assert resolve_root(str(explicit), default) == explicit
     assert resolve_root(None, default) == environment
-    monkeypatch.delenv("SCRATCHPAD_ROOT")
+    monkeypatch.delenv("NODEPAD_ROOT")
     assert resolve_root(None, default) == default
     assert resolve_root(None) == cwd
 
 
 def test_compatibility_wrapper_uses_repository_fallback():
     result = subprocess.run([sys.executable, "scripts/capture.py", "--version"], cwd=ROOT, text=True, capture_output=True, check=False)
-    assert result.returncode == 0 and result.stdout.strip() == "1.2.0"
+    assert result.returncode == 0 and result.stdout.strip() == "2.0.0"
 
 
 def test_cli_edit_from_body_file_preserves_exact_text(tmp_path: Path):
@@ -191,7 +191,7 @@ def test_cli_configured_editor_commits_only_after_success(tmp_path: Path):
 def test_cli_can_add_destination_from_authenticated_github_choices(
     tmp_path: Path, monkeypatch, capsys
 ):
-    ScratchpadRepository(tmp_path).initialize("GitHub CLI")
+    NodePadRepository(tmp_path).initialize("GitHub CLI")
 
     class FakeGitHub:
         @staticmethod
@@ -219,8 +219,25 @@ def test_cli_can_add_destination_from_authenticated_github_choices(
     monkeypatch.setattr("builtins.input", lambda _prompt="": next(answers))
 
     assert cli_module.main(["--root", str(tmp_path), "config", "destination", "browse"]) == 0
-    destination = ScratchpadRepository(tmp_path).projection_manager.config.load().destinations[0]
+    destination = NodePadRepository(tmp_path).projection_manager.config.load().destinations[0]
     assert destination.repository == "octocat/notes"
     assert destination.directory == "docs/notes"
     assert destination.base_branch == "main"
     assert "Connected to GitHub as octocat" in capsys.readouterr().out
+
+
+def test_cli_persists_category_preservation_policy(tmp_path: Path):
+    result = run_cli(
+        tmp_path, "config", "destination", "add", "work", "owner/project",
+        "--directory", "docs/notes", "--catalog-path", "README.md",
+        "--preserve-categories",
+    )
+    assert result.returncode == 0, result.stderr
+    config = NodePadRepository(tmp_path).projection_manager.config
+    assert config.load().destination("work").catalog_preserve_categories is True
+    refused = run_cli(
+        tmp_path, "config", "destination", "add", "invalid", "owner/project",
+        "--preserve-categories",
+    )
+    assert refused.returncode != 0
+    assert "requires a catalog_path" in refused.stderr

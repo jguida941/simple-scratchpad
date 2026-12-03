@@ -11,7 +11,7 @@ pytest.importorskip("httpx")
 
 import httpx
 
-from simple_scratchpad.web import create_web_app
+from nodepad.web import create_web_app
 
 
 class LocalAsgiClient:
@@ -39,14 +39,14 @@ class LocalAsgiClient:
         return self.request("DELETE", path, **kwargs)
 
 
-class ScratchpadTokenParser(HTMLParser):
+class NodePadTokenParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
         self.tokens: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attributes = dict(attrs)
-        if tag == "meta" and attributes.get("name") == "scratchpad-token":
+        if tag == "meta" and attributes.get("name") == "nodepad-token":
             token = attributes.get("content")
             if token is not None:
                 self.tokens.append(token)
@@ -54,23 +54,23 @@ class ScratchpadTokenParser(HTMLParser):
 
 def client_for(root: Path) -> tuple[LocalAsgiClient, dict[str, str]]:
     app = create_web_app(root)
-    return LocalAsgiClient(app), {"x-scratchpad-token": app.state.scratchpad_token}
+    return LocalAsgiClient(app), {"x-nodepad-token": app.state.nodepad_token}
 
 
 def test_web_bootstrap_preserves_an_already_current_legacy_checkout(tmp_path: Path) -> None:
     readme = tmp_path / "README.md"
     original = (
         b"# Existing project\n\nOwner bytes.  \n\n"
-        b"<!-- SCRATCHPAD_INDEX_START -->\n\n"
+        b"<!-- NODEPAD_INDEX_START -->\n\n"
         b"_No notes captured yet._\n\n"
-        b"<!-- SCRATCHPAD_INDEX_END -->\n"
+        b"<!-- NODEPAD_INDEX_END -->\n"
     )
     readme.write_bytes(original)
 
     client, _headers = client_for(tmp_path)
 
     assert readme.read_bytes() == original
-    assert not (tmp_path / "scratchpad.toml").exists()
+    assert not (tmp_path / "nodepad.toml").exists()
     assert client.get("/api/v1/config").text == ""
     assert client.get("/api/v1/settings").json()["projections"] == [
         {
@@ -99,9 +99,9 @@ def test_web_bootstrap_initializes_a_selected_markerless_readme_without_config(
 
     updated = readme.read_bytes()
     assert updated.startswith(original)
-    assert updated.count(b"<!-- SCRATCHPAD_INDEX_START -->") == 1
-    assert updated.count(b"<!-- SCRATCHPAD_INDEX_END -->") == 1
-    assert not (tmp_path / "scratchpad.toml").exists()
+    assert updated.count(b"<!-- NODEPAD_INDEX_START -->") == 1
+    assert updated.count(b"<!-- NODEPAD_INDEX_END -->") == 1
+    assert not (tmp_path / "nodepad.toml").exists()
     assert client.get("/api/v1/settings").json()["projections"][0]["id"] == "legacy-readme"
     assert client.get("/api/v1/maintenance/doctor").json() == {
         "ok": True,
@@ -112,7 +112,7 @@ def test_web_bootstrap_initializes_a_selected_markerless_readme_without_config(
 def test_web_bootstrap_initializes_an_intentionally_selected_empty_root(tmp_path: Path) -> None:
     client, _headers = client_for(tmp_path)
 
-    assert (tmp_path / "scratchpad.toml").is_file()
+    assert (tmp_path / "nodepad.toml").is_file()
     assert (tmp_path / "INDEX.md").is_file()
     assert client.get("/api/v1/maintenance/doctor").json() == {
         "ok": True,
@@ -125,7 +125,7 @@ def test_web_shell_and_maintained_modules_are_served_from_the_package(tmp_path: 
     response = client.get("/")
     assert response.status_code == 200
     assert 'data-archetype="workbench"' in response.text
-    assert "__SCRATCHPAD_TOKEN__" not in response.text
+    assert "__NODEPAD_TOKEN__" not in response.text
     for asset in ("app.js", "api.js", "state.js", "render.js", "style.css"):
         asset_response = client.get(f"/assets/{asset}")
         assert asset_response.status_code == 200
@@ -138,6 +138,11 @@ def test_workspace_is_the_single_structured_mode_authority(tmp_path: Path) -> No
     workspace = client.get("/api/v1/workspace").json()
     assert workspace["default_mode"] == "notes"
     by_id = {item["id"]: item for item in workspace["modes"]}
+    assert workspace["modes"][0]["id"] == "all"
+    assert by_id["all"]["label"] == "All files"
+    assert by_id["all"]["artifact_kind"] is None
+    assert by_id["notes"]["artifact_kind"] == "note"
+    assert "together" in by_id["all"]["description"]
     assert by_id["tasks"]["artifact_kind"] == "task"
     assert by_id["tasks"]["field_schema"] == ["priority", "due"]
     assert by_id["promotions"]["view"] == "promotions"
@@ -147,18 +152,18 @@ def test_workspace_is_the_single_structured_mode_authority(tmp_path: Path) -> No
 def test_mutations_require_the_process_token(tmp_path: Path) -> None:
     app = create_web_app(tmp_path)
     client = LocalAsgiClient(app)
-    parser = ScratchpadTokenParser()
+    parser = NodePadTokenParser()
     parser.feed(client.get("/").text)
-    assert parser.tokens == [app.state.scratchpad_token]
+    assert parser.tokens == [app.state.nodepad_token]
 
-    headers = {"x-scratchpad-token": parser.tokens[0]}
+    headers = {"x-nodepad-token": parser.tokens[0]}
     payload = {"category": "ideas", "title": "Protected", "kind": "note", "format": "markdown"}
     assert client.post("/api/v1/artifacts", json=payload).status_code == 403
     assert (
         client.post(
             "/api/v1/artifacts",
             json=payload,
-            headers={"x-scratchpad-token": "wrong-token"},
+            headers={"x-nodepad-token": "wrong-token"},
         ).status_code
         == 403
     )
@@ -354,6 +359,9 @@ def test_guided_web_settings_share_validation_backups_and_projection_authority(t
                 "repository": "owner/repo",
                 "directory": "docs/notes",
                 "base_branch": "main",
+                "catalog_path": "README.md",
+                "catalog_marker": "legacy-readme",
+                "catalog_preserve_categories": True,
             }
         ],
         "projections": [
@@ -376,9 +384,11 @@ def test_guided_web_settings_share_validation_backups_and_projection_authority(t
         "font_scale": 1.15,
     }
     assert response.json()["destinations"][0]["repository"] == "owner/repo"
+    assert response.json()["destinations"][0]["catalog_preserve_categories"] is True
+    assert client.get("/api/v1/settings").json()["destinations"][0]["catalog_preserve_categories"] is True
     assert owner_comment in client.get("/api/v1/config").text
     assert (tmp_path / "docs" / "research-index.md").is_file()
-    assert tuple((tmp_path / ".scratchpad" / "config-backups").glob("*.toml"))
+    assert tuple((tmp_path / ".nodepad" / "config-backups").glob("*.toml"))
 
     before = client.get("/api/v1/config").content
     invalid = {**guided, "default_mode": "code"}
@@ -414,4 +424,62 @@ directory = "docs"
     assert prepared.status_code == 201
     plans = client.get("/api/v1/promotions").json()
     assert plans[0]["state"] == "prepared"
-    assert (tmp_path / ".scratchpad" / "promotions" / prepared.json()["id"] / "manifest.toml").is_file()
+    assert (tmp_path / ".nodepad" / "promotions" / prepared.json()["id"] / "manifest.toml").is_file()
+
+
+def test_web_reopens_and_resumes_a_pushed_publication_after_restart(tmp_path, monkeypatch):
+    from nodepad.promotion import PromotionService
+    from test_promotion_recovery import pushed_plan, push_count
+
+    remote, service, saved = pushed_plan(tmp_path)
+    pushes = push_count(remote)
+
+    def run(self, args, *, cwd=None):
+        # Retain production command failure handling at the fake GitHub boundary.
+        self.runner = remote
+        return original_run(self, args, cwd=cwd)
+
+    original_run = PromotionService._run
+    monkeypatch.setattr(PromotionService, "_run", run)
+    client, headers = client_for(service.application.root)
+    plans = client.get("/api/v1/promotions").json()
+    pending = next(plan for plan in plans if plan["id"] == saved.id)
+    assert pending["recoverable"] is True
+    assert pending["state"] == "pushed"
+    assert pending["branch"] == saved.branch
+    assert pending["commit"] == saved.publication_commit
+
+    # The current settings are not the authority for an already pushed plan.
+    from nodepad.models import GitHubDestination
+
+    service.application.config.remove_destination(saved.destination.name)
+    service.application.config.add_destination(
+        GitHubDestination(saved.destination.name, "owner/different-repo", "different", "main")
+    )
+    reviewed = client.get(f"/api/v1/promotions/{saved.id}/review").json()
+    assert reviewed["repository"] == saved.destination.repository
+    assert reviewed["directory"] == saved.destination.directory
+    assert reviewed["base_branch"] == saved.preview_base_branch
+    assert reviewed["catalog_path"] == saved.destination.catalog_path
+    assert reviewed["files"] == [
+        {"source": item.source_path.as_posix(), "target": item.target_path.as_posix()}
+        for item in saved.files
+    ]
+    assert reviewed["preview"] == service.reviewed_preview(saved.id)
+    assert push_count(remote) == pushes
+    refused = client.post(
+        f"/api/v1/promotions/{saved.id}/submit", headers=headers, json={"confirm": False}
+    )
+    assert refused.status_code != 200
+    assert push_count(remote) == pushes
+
+    response = client.post(
+        f"/api/v1/promotions/{saved.id}/submit", headers=headers, json={"confirm": True}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["state"] == "submitted"
+    assert response.json()["commit"] == saved.publication_commit
+    assert response.json()["recoverable"] is False
+    assert push_count(remote) == pushes
+    assert len(remote.pull_requests) == 1
+    assert client.get(f"/api/v1/promotions/{saved.id}/review").status_code == 409

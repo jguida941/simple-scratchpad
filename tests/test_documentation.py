@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from simple_scratchpad import cli
-from simple_scratchpad import canary
+from nodepad import cli
+from nodepad import canary
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -41,9 +41,9 @@ def test_parser_has_recursive_reachable_inventory():
 def documented_commands() -> set[str]:
     text = "\n".join(path.read_text(encoding="utf-8") for path in (README, CLI_REFERENCE))
     return {
-        line.removeprefix("scratchpad ")
+        line.removeprefix("nodepad ")
         for line in text.splitlines()
-        if re.fullmatch(r"scratchpad(?:[ \t]+[a-z]+)+", line)
+        if re.fullmatch(r"nodepad(?:[ \t]+[a-z]+)+", line)
     }
 
 
@@ -99,15 +99,16 @@ def test_public_document_links_and_images_are_relative_existing_and_have_alt_tex
         "gui-github.png",
         "gui-overview.png",
         "gui-settings.png",
+        "nodepad-demo.gif",
     }
 
 
 def test_handwritten_docs_and_images_are_outside_generated_index():
     text = README.read_text(encoding="utf-8")
-    start, end = text.index("<!-- SCRATCHPAD_INDEX_START -->"), text.index("<!-- SCRATCHPAD_INDEX_END -->")
+    start, end = text.index("<!-- NODEPAD_INDEX_START -->"), text.index("<!-- NODEPAD_INDEX_END -->")
     generated = text[start:end]
     assert "docs/images" not in generated
-    assert "scratchpad " not in generated
+    assert "nodepad " not in generated
 
 
 def test_ci_declared_gates_bootstrap_their_tools():
@@ -162,10 +163,50 @@ def test_ci_runs_native_cli_and_canary_gates_on_all_supported_host_families():
         assert "if: runner.os == 'Windows'" in job
         assert "QT_QPA_FONTDIR=C:/Windows/Fonts" in job
     assert "permissions:\n  contents: read" in workflow
-    assert "needs: [core-cli, gui, web-source, package, repository-boot-canary]" in workflow
+    assert "needs: [candidate, core-cli, gui, web-source, package, repository-boot-canary]" in workflow
 
 
 def test_gui_dependent_test_modules_are_partitioned_with_their_dependencies():
     for relative in ("tests/test_canary.py", "tests/test_desktop_layout.py"):
         source = (ROOT / relative).read_text(encoding="utf-8")
         assert "pytestmark = pytest.mark.gui" in source
+
+
+def test_hosted_ci_is_explicit_and_preserves_release_admission():
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    triggers = workflow.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
+    assert triggers.strip().splitlines() == [
+        "pull_request:",
+        "    branches: [main]",
+        "    types: [ready_for_review]",
+    ]
+    assert "group: nodepad-release-qualification" in workflow
+    assert "cancel-in-progress: false" in workflow
+    candidate = workflow.split("  candidate:\n", 1)[1].split("  core-cli:\n", 1)[0]
+    for contract in (
+        'test "$GITHUB_EVENT_NAME" = pull_request',
+        'test "$PR_ACTION" = ready_for_review',
+        'test "$HEAD_REPOSITORY" = "$GITHUB_REPOSITORY"',
+        'test "$GITHUB_HEAD_REF" = development',
+        'test "$GITHUB_BASE_REF" = main',
+        'REVISION: ${{ github.event.pull_request.head.sha }}',
+        'BASE: ${{ github.event.pull_request.base.sha }}',
+        'test "$(git rev-parse HEAD)" = "$GITHUB_SHA"',
+        """test "$(git rev-parse 'HEAD^{tree}')" = "$tree" """.rstrip(),
+        'git merge-base --is-ancestor "$BASE" "$REVISION"',
+    ):
+        assert contract in candidate
+    for job in ("core-cli", "gui", "web-source", "package", "repository-boot-canary"):
+        job_body = re.split(r"\n  [\w-]+:\n", workflow.split(f"  {job}:\n", 1)[1], 1)[0]
+        assert "needs: candidate" in job_body
+        assert "ref: ${{ needs.candidate.outputs.revision }}" in job_body
+    gate = workflow.split("  release-gate:\n", 1)[1]
+    for required in ("CANDIDATE", "CORE_CLI", "GUI", "WEB_SOURCE", "PACKAGE", "CANARY"):
+        assert 'test "$' + required + '" = success' in gate
+    for contract in (
+        'test "$(git rev-parse HEAD)" = "$REVISION"',
+        """test "$(git rev-parse 'HEAD^{tree}')" = "$TREE" """.rstrip(),
+        'test "$(git ls-remote --heads origin refs/heads/development | cut -f1)" = "$REVISION"',
+        'test "$(git ls-remote --heads origin refs/heads/main | cut -f1)" = "$BASE"',
+    ):
+        assert contract in gate

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from simple_scratchpad import canary
+from nodepad import canary
 
 
 pytestmark = pytest.mark.gui
@@ -48,9 +48,9 @@ def test_canary_report_records_runtime_inventory_and_controlled_tools(
     serialized_report = json.dumps(report, sort_keys=True)
     log = (output / "canary.log").read_text(encoding="utf-8")
     assert (
-        "simple-scratchpad-canary-" not in serialized_report
+        "nodepad-canary-" not in serialized_report
     ), "canary report retained a disposable path"
-    assert "simple-scratchpad-canary-" not in log, "canary log retained a disposable path"
+    assert "nodepad-canary-" not in log, "canary log retained a disposable path"
     attachment_records = [
         record
         for record in report["commands"]
