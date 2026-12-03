@@ -446,7 +446,10 @@ def test_github_destination_setup_uses_api_choices_instead_of_blank_path_cells(
 
 
 @pytest.mark.gui
-def test_qt_catalog_configuration_preview_and_submission_use_shared_service(qtbot, tmp_path, monkeypatch):
+@pytest.mark.parametrize("preserve_categories", [False, True])
+def test_qt_catalog_configuration_preview_and_submission_use_shared_service(
+    qtbot, tmp_path, monkeypatch, preserve_categories
+):
     from promotion_support import LocalGitHub
     from test_destination_catalog import seed_catalog
 
@@ -470,6 +473,7 @@ def test_qt_catalog_configuration_preview_and_submission_use_shared_service(qtbo
     repo = ScratchpadRepository(workspace)
     repo.initialize("Qt destination catalog")
     note = repo.create(CreateNoteRequest("ideas", "Qt note", "Body"))
+    research = repo.create(CreateNoteRequest("research", "Qt research", "Research"))
     settings = SettingsDialog(repo.projection_manager.config, github_client=FakeGitHub())
     qtbot.addWidget(settings)
 
@@ -479,10 +483,14 @@ def test_qt_catalog_configuration_preview_and_submission_use_shared_service(qtbo
         dialog.name.setText("work")
         dialog.branch.setCurrentText("release/notes")
         dialog.directory.setCurrentIndex(dialog.directory.findData("docs"))
-        dialog.catalog_path.setText("README.md")
+        dialog.use_existing_readme_index.click()
+        assert dialog.catalog_path.text() == "README.md"
+        assert dialog.catalog_marker.text() == "legacy-readme"
+        assert not dialog.catalog_create.isChecked()
         dialog.catalog_marker.setText("notes")
         assert dialog.catalog_create.isEnabled()
-        assert not dialog.catalog_create.isChecked()
+        assert dialog.catalog_preserve_categories.isEnabled()
+        dialog.catalog_preserve_categories.setChecked(preserve_categories)
         dialog.save_button.click()
         return dialog.result()
 
@@ -492,6 +500,7 @@ def test_qt_catalog_configuration_preview_and_submission_use_shared_service(qtbo
     saved = repo.projection_manager.config.load().destination("work")
     assert saved.catalog_path == "README.md"
     assert saved.catalog_marker == "notes"
+    assert saved.catalog_preserve_categories is preserve_categories
     assert not saved.catalog_create
     assert saved.base_branch == "release/notes"
     reopened = SettingsDialog(repo.projection_manager.config, github_client=FakeGitHub())
@@ -510,9 +519,22 @@ def test_qt_catalog_configuration_preview_and_submission_use_shared_service(qtbo
     monkeypatch.setattr(window, "_error", unexpected_error)
     window.refresh_destinations()
     assert window.promotion_panel.check_note(note.path)
+    selector = window.promotion_panel.note_selector
+    for row in range(selector.count()):
+        item = selector.item(row)
+        if item.data(QtCore.Qt.UserRole) == research.path.as_posix():
+            item.setCheckState(QtCore.Qt.Checked)
+    assert set(window.promotion_panel.selected_paths()) == {note.path, research.path}
     window.prepare_promotion()
-    assert "+++ b/README.md" in window.promotion_preview.toPlainText()
-    assert "+++ b/docs/qt-note.md" in window.promotion_preview.toPlainText()
+    preview = window.promotion_preview.toPlainText()
+    assert "+++ b/README.md" in preview
+    idea_path = "docs/ideas/qt-note.md" if preserve_categories else "docs/qt-note.md"
+    research_path = "docs/research/qt-research.md" if preserve_categories else "docs/qt-research.md"
+    assert f"+++ b/{idea_path}" in preview
+    assert f"+++ b/{research_path}" in preview
+    if preserve_categories:
+        assert "+### Ideas" in preview
+        assert "+### Research" in preview
     assert "Catalog: README.md" in window.promotion_panel.preview_state.text()
 
     messages = []
@@ -532,5 +554,10 @@ def test_qt_catalog_configuration_preview_and_submission_use_shared_service(qtbo
     window.submit_promotion()
     submitted = window.promotions.read(window._promotion_id)
     assert submitted.state == "submitted"
-    assert "[Qt note](docs/qt-note.md)" in remote.git("show", f"{submitted.branch}:README.md")
+    readme = remote.git("show", f"{submitted.branch}:README.md")
+    assert f"[Qt note]({idea_path})" in readme
+    assert f"[Qt research]({research_path})" in readme
+    if preserve_categories:
+        assert "### Ideas" in readme
+        assert "### Research" in readme
     assert not window.submit_promotion_button.isEnabled()

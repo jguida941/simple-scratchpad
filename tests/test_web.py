@@ -354,6 +354,9 @@ def test_guided_web_settings_share_validation_backups_and_projection_authority(t
                 "repository": "owner/repo",
                 "directory": "docs/notes",
                 "base_branch": "main",
+                "catalog_path": "README.md",
+                "catalog_marker": "legacy-readme",
+                "catalog_preserve_categories": True,
             }
         ],
         "projections": [
@@ -376,6 +379,8 @@ def test_guided_web_settings_share_validation_backups_and_projection_authority(t
         "font_scale": 1.15,
     }
     assert response.json()["destinations"][0]["repository"] == "owner/repo"
+    assert response.json()["destinations"][0]["catalog_preserve_categories"] is True
+    assert client.get("/api/v1/settings").json()["destinations"][0]["catalog_preserve_categories"] is True
     assert owner_comment in client.get("/api/v1/config").text
     assert (tmp_path / "docs" / "research-index.md").is_file()
     assert tuple((tmp_path / ".scratchpad" / "config-backups").glob("*.toml"))

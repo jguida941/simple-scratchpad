@@ -197,3 +197,104 @@ def test_two_destinations_do_not_mix_catalog_entries(tmp_path: Path) -> None:
     assert "Other project only" not in first_diff
     assert "Other project only" in second_diff
     assert "Existing note" not in second_diff
+
+
+def test_category_preserving_publication_groups_relative_to_note_root(tmp_path: Path) -> None:
+    remote, application, service, idea = setup(tmp_path, catalog_preserve_categories=True)
+    research = application.create(ArtifactDraft("research", "New note", "Research content"))
+    task = application.create(ArtifactDraft("tasks", "Release checklist", "Task content"))
+    nested = application.create(ArtifactDraft("classes", "Nested note", "Nested content", course="CS410"))
+    remote.git("checkout", "release/notes")
+    (remote.remote / "docs" / "research").mkdir()
+    (remote.remote / "docs" / "research" / "older.md").write_bytes(b"# Older research\n")
+    remote.git("add", "docs")
+    remote.git("commit", "-m", "existing category note")
+    remote.release_revision = remote.git("rev-parse", "HEAD")
+    remote.git("checkout", "main")
+    artifacts = (idea, research, task, nested)
+    local_index = (application.root / "INDEX.md").read_bytes()
+    plan = service.prepare([item.path for item in artifacts], "work")
+    assert service.read(plan.id).destination.catalog_preserve_categories
+    assert {item.target_path.as_posix() for item in plan.files} == {
+        "docs/ideas/new-note.md", "docs/research/new-note.md",
+        "docs/tasks/release-checklist.md", "docs/classes/CS410/nested-note.md",
+    }
+    preview = service.preview(plan.id)
+    for heading in ("Ideas", "Research", "Tasks", "Classes", "Uncategorized"):
+        assert f"+### {heading}" in preview
+    assert "+### Docs" not in preview
+    assert "[Older research](docs/research/older.md)" in preview
+    assert "[Existing note](docs/existing.md)" in preview
+    reviewed = service.read(plan.id)
+    submitted = service.submit(plan.id, confirmed=True)
+    assert remote.git("rev-parse", f"{submitted.branch}^{{tree}}") == reviewed.preview_tree
+    raw = subprocess.check_output(
+        ["git", "show", f"{submitted.branch}:README.md"], cwd=remote.remote, env=remote.env
+    )
+    assert raw.split(START)[0] == OWNER_BEFORE
+    assert raw.split(END)[1] == OWNER_AFTER
+    generated = raw.split(START)[1].split(END)[0].decode("utf-8")
+    sections = {}
+    for section in generated.split("### ")[1:]:
+        heading, _, body = section.partition("\n")
+        sections[heading.strip()] = body
+    assert "[New note](docs/ideas/new-note.md)" in sections["Ideas"]
+    assert "[New note](docs/research/new-note.md)" in sections["Research"]
+    assert "[Older research](docs/research/older.md)" in sections["Research"]
+    assert "[Release checklist](docs/tasks/release-checklist.md)" in sections["Tasks"]
+    assert "[Nested note](docs/classes/CS410/nested-note.md)" in sections["Classes"]
+    assert "[Existing note](docs/existing.md)" in sections["Uncategorized"]
+    for item in plan.files:
+        assert subprocess.check_output(
+            ["git", "show", f"{submitted.branch}:{item.target_path.as_posix()}"],
+            cwd=remote.remote, env=remote.env,
+        ) == (application.root / item.source_path).read_bytes()
+    assert (application.root / "INDEX.md").read_bytes() == local_index
+    assert remote.git("rev-parse", "release/notes") == remote.release_revision
+    remote.git("checkout", "release/notes")
+    remote.git("merge", "--ff-only", submitted.branch)
+    remote.git("checkout", "main")
+    repeated = service.prepare([item.path for item in artifacts], "work")
+    assert service.preview(repeated.id) == "No content changes.\n"
+
+
+def test_categories_work_with_separate_catalog_and_preserve_existing_flat_files(tmp_path: Path) -> None:
+    remote, application, service, idea = setup(
+        tmp_path, catalog_path="docs/catalogs/INDEX.md", catalog_create=True,
+        catalog_preserve_categories=True,
+    )
+    research = application.create(ArtifactDraft("research", "New research", "Body"))
+    plan = service.prepare([idea.path, research.path], "work")
+    preview = service.preview(plan.id)
+    assert "+### Ideas" in preview
+    assert "[New note](../ideas/new-note.md)" in preview
+    assert "+### Research" in preview
+    assert "[New research](../research/new-research.md)" in preview
+    assert "+### Uncategorized" in preview
+    assert "[Existing note](../existing.md)" in preview
+    assert "+++ b/README.md" not in preview
+
+
+def test_flat_mode_still_rejects_equal_filenames_from_different_categories(tmp_path: Path) -> None:
+    remote, application, service, idea = setup(tmp_path)
+    research = application.create(ArtifactDraft("research", "New note", "Other content"))
+    with pytest.raises(PromotionError, match="multiple artifacts"):
+        service.prepare([idea.path, research.path], "work")
+    remote.assert_no_publication()
+
+
+def test_category_policy_change_requires_new_plan(tmp_path: Path) -> None:
+    remote, application, service, idea = setup(tmp_path, catalog_preserve_categories=True)
+    plan = service.prepare([idea.path], "work")
+    service.preview(plan.id)
+    destination = application.config.load().destination("work")
+    application.config.remove_destination("work")
+    application.config.add_destination(replace(destination, catalog_preserve_categories=False))
+    with pytest.raises(PromotionError, match="destination settings changed"):
+        service.submit(plan.id, confirmed=True)
+    remote.assert_no_publication()
+
+
+def test_category_preservation_requires_a_catalog() -> None:
+    with pytest.raises(ValueError, match="requires a catalog_path"):
+        GitHubDestination("work", "owner/project", catalog_preserve_categories=True)

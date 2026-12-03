@@ -121,7 +121,10 @@ In a GitHub destination table, set `catalog_path` to a repository-relative Markd
 `catalog_marker` to the owned marker ID (default `scratchpad`), `catalog_format` to `both`,
 `markdown`, or `text`, and `catalog_create = true` only to allow creating a new owned block.
 Omit `catalog_path` to disable remote index updates. The destination's configured note directory
-is the scan scope. See [Destination README and catalog indexes](github-promotions.md) for examples.
+is the scan scope. Set `catalog_preserve_categories = true` to preserve source folder paths
+within that root and group the destination catalog by category. This option requires a
+catalog file and defaults to false for existing settings.
+See [Destination README and catalog indexes](github-promotions.md) for examples.
 
 ## Catalog projections
 
