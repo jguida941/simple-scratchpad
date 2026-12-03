@@ -542,6 +542,7 @@ class WorkbenchController {
             `Permanently remove ${count} trash ${count === 1 ? 'entry' : 'entries'}?`,
             'This cannot be undone. No source note outside Trash will be changed.',
             'Permanently empty Trash',
+            { destructive: true },
         );
 
         if (!confirmed) {
@@ -885,8 +886,9 @@ class WorkbenchController {
         const selector = document.getElementById('promotionRecoveryPlan');
         selector.replaceChildren();
         for (const plan of plans) {
-            const label = `${plan.id} | ${plan.repository} | ${plan.state}`;
-            selector.add(new Option(label, plan.id));
+            const option = new Option(`${plan.destination} · ${plan.id}`, plan.id);
+            option.title = `${plan.repository} / ${plan.branch} (${plan.state})`;
+            selector.add(option);
         }
         document.getElementById('promotionRecovery').hidden = plans.length === 0;
         return plans;
@@ -899,9 +901,17 @@ class WorkbenchController {
             this.state.preparedPromotionId = plan.id;
             document.getElementById('promotionPreview').value = plan.preview;
             document.getElementById('promotionState').textContent =
-                `Incomplete publication (${plan.state}): ${plan.repository} / ${plan.branch} at ${plan.commit}`;
+                `Incomplete publication (${plan.state})`;
+            const details = document.getElementById('promotionIdentity');
+            details.textContent = [
+                plan.repository,
+                `Base: ${plan.base_branch}`,
+                `Branch: ${plan.branch}`,
+                `Commit: ${plan.commit}`,
+            ].join('\n');
+            details.hidden = false;
             const button = document.getElementById('submitPromotionButton');
-            button.textContent = 'Resume draft pull request…';
+            button.textContent = 'Resume draft PR…';
             button.disabled = false;
         } catch (error) {
             this.reportError(error);
@@ -925,12 +935,14 @@ class WorkbenchController {
     resetPreparedPromotion() {
         this.state.preparedPromotionId = null;
         this.recoveringPromotion = null;
-        document.getElementById('submitPromotionButton').textContent =
-            'Create draft pull request…';
+        document.getElementById('submitPromotionButton').textContent = 'Create draft PR…';
+        const details = document.getElementById('promotionIdentity');
+        details.hidden = true;
+        details.textContent = '';
         document.getElementById('promotionPreview').value = '';
         document.getElementById('promotionState').textContent = this.state.workspace.destinations
             .length
-            ? 'Choose a destination and notes, then prepare the exact changes'
+            ? 'Choose a destination and notes to preview'
             : 'Add a GitHub destination in Settings first';
         document.getElementById('submitPromotionButton').disabled = true;
     }
@@ -978,9 +990,14 @@ class WorkbenchController {
         const confirmed = await this.confirmAction(
             recovery ? 'Resume this draft pull request?' : 'Create this draft pull request?',
             recovery
-                ? `Resume ${recovery.repository} / ${recovery.branch} at ${recovery.commit}. No different commit will be pushed.`
-                : 'The exact preview above will be pushed to the configured repository. Scratchpad sources stay in place.',
-            recovery ? 'Resume draft pull request' : 'Create draft pull request',
+                ? [
+                      `Resume ${recovery.repository}`,
+                      `Branch: ${recovery.branch}`,
+                      `Commit: ${recovery.commit}`,
+                      'The reviewed commit will not change.',
+                  ].join('\n')
+                : 'Create a draft PR with the reviewed changes. Your local files and the target branch stay unchanged.',
+            recovery ? 'Resume draft PR' : 'Create draft PR',
         );
 
         if (!confirmed || this.state.preparedPromotionId !== identity) {
@@ -993,7 +1010,15 @@ class WorkbenchController {
             const result = await this.api.submitPromotion(identity);
             if (this.state.preparedPromotionId === identity) {
                 document.getElementById('promotionState').textContent =
-                    `Draft pull request: ${result.url}`;
+                    'Draft pull request confirmed';
+                const details = document.getElementById('promotionIdentity');
+                const link = document.createElement('a');
+                link.href = result.url;
+                link.target = '_blank';
+                link.rel = 'noopener noreferrer';
+                link.textContent = result.url;
+                details.replaceChildren(link);
+                details.hidden = false;
             }
             this.renderer.toast('Draft pull request confirmed');
         } catch (error) {
@@ -1029,11 +1054,15 @@ class WorkbenchController {
         return window.confirm(`Discard unsaved changes and ${action}?`);
     }
 
-    confirmAction(title, message, buttonLabel) {
+    confirmAction(title, message, buttonLabel, { destructive = false } = {}) {
         const dialog = document.getElementById('confirmDialog');
         document.getElementById('confirmDialogTitle').textContent = title;
         document.getElementById('confirmDialogMessage').textContent = message;
-        document.getElementById('confirmDialogButton').textContent = buttonLabel;
+        const button = document.getElementById('confirmDialogButton');
+        button.textContent = buttonLabel;
+        button.classList.toggle('button-danger', destructive);
+        button.classList.toggle('button-primary', !destructive);
+        dialog.returnValue = 'cancel';
 
         return new Promise((resolve) => {
             dialog.addEventListener(

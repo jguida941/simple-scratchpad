@@ -333,7 +333,7 @@ export class WorkbenchRenderer {
             select,
             destinations,
             (destination) => destination.name,
-            (destination) => this.destinationLabel(destination),
+            (destination) => destination.name,
         );
 
         this.promotionDestination(destinations, select.value);
@@ -374,7 +374,9 @@ export class WorkbenchRenderer {
         select.hidden = destinations.length === 1;
         select.disabled = destinations.length === 0;
         summary.hidden = destinations.length !== 1;
-        summary.textContent = destination ? this.destinationLabel(destination) : '';
+        summary.textContent = destination?.name || '';
+        select.title = destination ? this.destinationLabel(destination) : '';
+        summary.title = select.title;
 
         if (!destination) {
             details.textContent =
@@ -384,13 +386,19 @@ export class WorkbenchRenderer {
 
         const directory = destination.directory || 'repository root';
         const branch = destination.base_branch || 'repository default';
-        const catalog = destination.catalog_path ? ` · Catalog: ${destination.catalog_path}` : '';
-        details.textContent = `${destination.repository} · Folder: ${directory} · Base: ${branch}${catalog}`;
+        const lines = [destination.repository, `Folder: ${directory}`, `Base: ${branch}`];
+        if (destination.catalog_path) {
+            lines.push(`Catalog: ${destination.catalog_path}`);
+        }
+        if (destination.catalog_preserve_categories) {
+            lines.push('Preserve note categories');
+        }
+        details.textContent = lines.join('\n');
     }
 
     destinationLabel(destination) {
         const directory = destination.directory || 'repository root';
-        return `${destination.name} — ${destination.repository} · ${directory}`;
+        return `${destination.name}: ${destination.repository} / ${directory}`;
     }
 
     promotionSelection(count, hasDestination) {

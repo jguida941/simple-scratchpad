@@ -404,13 +404,8 @@
                     >
                         <div class="utility-heading">
                             <div>
-                                <p class="eyebrow">Reviewed publication</p>
                                 <h2 id="promotionViewTitle">Send notes to GitHub</h2>
-                                <p>
-                                    Choose a saved destination and notes, inspect the exact changes,
-                                    then separately confirm a draft pull request. Scratchpad files
-                                    stay in this workspace.
-                                </p>
+                                <p>Choose notes, review the changes, then confirm a draft PR.</p>
                             </div>
                         </div>
                         <div class="promotion-layout">
@@ -428,8 +423,7 @@
                                 <fieldset class="promotion-note-fieldset">
                                     <legend>Notes to send</legend>
                                     <p class="supporting-copy">
-                                        Check each note to include. Exact destination filenames
-                                        appear in the preview before anything is published.
+                                        Select the notes to include in the preview.
                                     </p>
                                     <div
                                         id="promotionNoteList"
@@ -460,7 +454,10 @@
                             >
                                 <div class="region-heading">
                                     <h3 id="promotionReviewTitle">Exact changes</h3>
-                                    <span id="promotionState">Nothing prepared</span>
+                                    <p id="promotionState" class="supporting-copy" role="status">
+                                        Nothing prepared
+                                    </p>
+                                    <p id="promotionIdentity" class="supporting-copy" hidden></p>
                                 </div>
                                 <div id="promotionRecovery" class="field-group" hidden>
                                     <label for="promotionRecoveryPlan">Incomplete publications</label>
@@ -479,6 +476,7 @@
                                 <textarea
                                     id="promotionPreview"
                                     class="promotion-preview"
+                                    wrap="off"
                                     readonly
                                     placeholder="The exact destination diff will appear here."
                                 ></textarea>
@@ -489,7 +487,7 @@
                                         type="button"
                                         disabled
                                     >
-                                        Create draft pull request…
+                                        Create draft PR…
                                     </button>
                                 </div>
                             </section>
@@ -891,13 +889,14 @@
         <dialog id="confirmDialog" aria-labelledby="confirmDialogTitle">
             <form method="dialog" class="dialog-form">
                 <div class="dialog-heading">
-                    <p class="eyebrow">Confirm action</p>
                     <h2 id="confirmDialogTitle">Confirm</h2>
                     <p id="confirmDialogMessage"></p>
                 </div>
                 <div class="dialog-actions">
-                    <button class="button button-secondary" value="cancel">Cancel</button>
-                    <button id="confirmDialogButton" class="button button-danger" value="confirm">
+                    <button class="button button-secondary" value="cancel" autofocus>
+                        Cancel
+                    </button>
+                    <button id="confirmDialogButton" class="button button-primary" value="confirm">
                         Confirm
                     </button>
                 </div>
