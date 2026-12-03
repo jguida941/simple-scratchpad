@@ -94,8 +94,7 @@ runner environment. Run the browser smoke script separately as described above.
 The only long-lived branches are `development` and `main`.
 
 - `development` is the integration workspace. Commit and push coherent changes freely.
-  Run relevant local tests while developing. Neither a push nor a pull-request update
-  starts the hosted matrix.
+  Run relevant local tests while developing. A push does not start the hosted matrix.
 - `main` contains released, qualified code. Do not develop directly on it or merge
   an unqualified development revision. Use a reviewed release PR from development.
 - Temporary publishing or experiment branches are not release branches. Never merge
@@ -108,24 +107,27 @@ When a batch is ready for main, run the applicable local preflight, inspect the
 complete release diff, choose the release version, and stop changing development
 while it is being qualified. Ensure main is an ancestor of the candidate.
 
-In Actions, select **CI**, **Run workflow**, and branch **development**, or use:
+Open a draft release PR from `development` to `main`. Mark it **Ready for review**
+to start qualification, or run this command with the release PR number:
 
 ```console
-gh workflow run ci.yml --ref development
+gh pr ready <pr-number>
 ```
 
 This is the single explicitly requested full qualification run. Do not start a
 second run just because a job is queued. Retry failed jobs only when the revision is
 unchanged and the failure was transient. For a code correction, commit the repair,
-then explicitly qualify the new batch. No required checks may be skipped.
+convert the PR to a draft, and mark it ready again to qualify the new batch.
+No required checks may be skipped.
 
-The workflow admits only the selected development commit and its current main
-base before scheduling the platform matrix. Its final Release gate verifies every
-required job, the exact Git tree, and that neither branch moved. A cancelled,
-skipped, failed, or stale run does not qualify a release.
+The workflow binds the PR head to the current development commit and the PR base
+to the current main commit. It verifies that GitHub's test merge has the same tree
+as the PR head, then runs the matrix against the exact head commit. The Release
+gate verifies every required job, the tree, and that neither branch moved. A
+cancelled, skipped, failed, or stale run does not qualify a release.
 
-Open a release PR from development to main. Record the passing run URL, exact
-candidate commit, tree, main base and version in the PR. Review the diff and verify
+Record the passing run URL, exact candidate commit, tree, main base and version
+in the PR. Review the diff and verify
 that the PR head and main base still match the qualification. If either changed,
 qualify again. Merge without changing the qualified tree, then verify the merged
 main tree matches the reviewed tree. Fast-forward development to main before

@@ -1,8 +1,10 @@
 name: CI
 
-# Full qualification is an explicit release operation, never a development push.
+# Mark the draft release PR ready to start qualification.
 on:
-  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    types: [ready_for_review]
 
 permissions:
   contents: read
@@ -22,29 +24,37 @@ jobs:
       base: ${{ steps.identity.outputs.base }}
     steps:
       - name: Require an explicit development qualification
+        env:
+          PR_ACTION: ${{ github.event.action }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
         shell: bash
         run: |
           set -euo pipefail
-          test "$GITHUB_EVENT_NAME" = workflow_dispatch
-          test "$GITHUB_REF" = refs/heads/development
+          test "$GITHUB_EVENT_NAME" = pull_request
+          test "$PR_ACTION" = ready_for_review
+          test "$HEAD_REPOSITORY" = "$GITHUB_REPOSITORY"
+          test "$GITHUB_HEAD_REF" = development
+          test "$GITHUB_BASE_REF" = main
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
       - name: Bind the candidate and current release base
         id: identity
+        env:
+          REVISION: ${{ github.event.pull_request.head.sha }}
+          BASE: ${{ github.event.pull_request.base.sha }}
         shell: bash
         run: |
           set -euo pipefail
-          revision=$(git rev-parse HEAD)
-          tree=$(git rev-parse 'HEAD^{tree}')
-          base=$(git rev-parse refs/remotes/origin/main)
-          test "$revision" = "$GITHUB_SHA"
-          test "$(git ls-remote --heads origin refs/heads/development | cut -f1)" = "$revision"
-          test "$(git ls-remote --heads origin refs/heads/main | cut -f1)" = "$base"
-          git merge-base --is-ancestor "$base" "$revision"
-          printf 'revision=%s\ntree=%s\nbase=%s\n' "$revision" "$tree" "$base" >> "$GITHUB_OUTPUT"
-          printf 'Candidate: `%s`\n\nTree: `%s`\n\nRelease base: `%s`\n' "$revision" "$tree" "$base" >> "$GITHUB_STEP_SUMMARY"
+          tree=$(git rev-parse "$REVISION^{tree}")
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$tree"
+          test "$(git ls-remote --heads origin refs/heads/development | cut -f1)" = "$REVISION"
+          test "$(git ls-remote --heads origin refs/heads/main | cut -f1)" = "$BASE"
+          git merge-base --is-ancestor "$BASE" "$REVISION"
+          printf 'revision=%s\ntree=%s\nbase=%s\n' "$REVISION" "$tree" "$BASE" >> "$GITHUB_OUTPUT"
+          printf 'Candidate: %s\n\nTree: %s\n\nRelease base: %s\n' "$REVISION" "$tree" "$BASE" >> "$GITHUB_STEP_SUMMARY"
 
   core-cli:
     needs: candidate
@@ -58,6 +68,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.candidate.outputs.revision }}
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
@@ -78,6 +90,8 @@ jobs:
       QT_QPA_PLATFORM: offscreen
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.candidate.outputs.revision }}
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
@@ -100,6 +114,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.candidate.outputs.revision }}
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
@@ -127,6 +143,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.candidate.outputs.revision }}
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
@@ -155,6 +173,8 @@ jobs:
       QT_QPA_PLATFORM: offscreen
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.candidate.outputs.revision }}
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
@@ -172,7 +192,7 @@ jobs:
         run: python scripts/verify_install_idempotence.py
       - uses: actions/upload-artifact@v7
         with:
-          name: canary-${{ matrix.os }}-${{ github.sha }}
+          name: canary-${{ matrix.os }}-${{ needs.candidate.outputs.revision }}
           path: canary-artifacts/
           if-no-files-found: error
       - name: Preview removal of the tested environment
@@ -208,7 +228,7 @@ jobs:
           test "$CANARY" = success
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ needs.candidate.outputs.revision }}
           fetch-depth: 0
       - name: Verify the exact qualified revision is still promotable
         env:
@@ -218,10 +238,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$GITHUB_REF" = refs/heads/development
           test "$(git rev-parse HEAD)" = "$REVISION"
           test "$(git rev-parse 'HEAD^{tree}')" = "$TREE"
           test "$(git ls-remote --heads origin refs/heads/development | cut -f1)" = "$REVISION"
           test "$(git ls-remote --heads origin refs/heads/main | cut -f1)" = "$BASE"
           git merge-base --is-ancestor "$BASE" "$REVISION"
-          printf '## Qualified release candidate\n\nCommit: `%s`\n\nTree: `%s`\n\nMain base: `%s`\n\nAll gates passed. Promote only this unchanged revision through a reviewed PR.\n' "$REVISION" "$TREE" "$BASE" >> "$GITHUB_STEP_SUMMARY"
+          printf '## Qualified release candidate\n\nCommit: %s\n\nTree: %s\n\nMain base: %s\n\nAll gates passed. Promote only this unchanged revision through a reviewed PR.\n' "$REVISION" "$TREE" "$BASE" >> "$GITHUB_STEP_SUMMARY"

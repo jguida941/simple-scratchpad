@@ -175,19 +175,31 @@ def test_gui_dependent_test_modules_are_partitioned_with_their_dependencies():
 def test_hosted_ci_is_explicit_and_preserves_release_admission():
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     triggers = workflow.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
-    assert triggers.strip() == "workflow_dispatch:"
+    assert triggers.strip().splitlines() == [
+        "pull_request:",
+        "    branches: [main]",
+        "    types: [ready_for_review]",
+    ]
     assert "group: nodepad-release-qualification" in workflow
     assert "cancel-in-progress: false" in workflow
     candidate = workflow.split("  candidate:\n", 1)[1].split("  core-cli:\n", 1)[0]
     for contract in (
-        'test "$GITHUB_EVENT_NAME" = workflow_dispatch',
-        'test "$GITHUB_REF" = refs/heads/development',
-        'test "$revision" = "$GITHUB_SHA"',
-        'git merge-base --is-ancestor "$base" "$revision"',
+        'test "$GITHUB_EVENT_NAME" = pull_request',
+        'test "$PR_ACTION" = ready_for_review',
+        'test "$HEAD_REPOSITORY" = "$GITHUB_REPOSITORY"',
+        'test "$GITHUB_HEAD_REF" = development',
+        'test "$GITHUB_BASE_REF" = main',
+        'REVISION: ${{ github.event.pull_request.head.sha }}',
+        'BASE: ${{ github.event.pull_request.base.sha }}',
+        'test "$(git rev-parse HEAD)" = "$GITHUB_SHA"',
+        """test "$(git rev-parse 'HEAD^{tree}')" = "$tree" """.rstrip(),
+        'git merge-base --is-ancestor "$BASE" "$REVISION"',
     ):
         assert contract in candidate
     for job in ("core-cli", "gui", "web-source", "package", "repository-boot-canary"):
-        assert f"  {job}:\n    needs: candidate\n" in workflow
+        job_body = re.split(r"\n  [\w-]+:\n", workflow.split(f"  {job}:\n", 1)[1], 1)[0]
+        assert "needs: candidate" in job_body
+        assert "ref: ${{ needs.candidate.outputs.revision }}" in job_body
     gate = workflow.split("  release-gate:\n", 1)[1]
     for required in ("CANDIDATE", "CORE_CLI", "GUI", "WEB_SOURCE", "PACKAGE", "CANARY"):
         assert 'test "$' + required + '" = success' in gate
