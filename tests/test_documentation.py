@@ -99,6 +99,7 @@ def test_public_document_links_and_images_are_relative_existing_and_have_alt_tex
         "gui-github.png",
         "gui-overview.png",
         "gui-settings.png",
+        "nodepad-demo.gif",
     }
 
 

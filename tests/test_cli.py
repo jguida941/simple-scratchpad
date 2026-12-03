@@ -149,7 +149,7 @@ def test_root_precedence(tmp_path: Path, monkeypatch):
 
 def test_compatibility_wrapper_uses_repository_fallback():
     result = subprocess.run([sys.executable, "scripts/capture.py", "--version"], cwd=ROOT, text=True, capture_output=True, check=False)
-    assert result.returncode == 0 and result.stdout.strip() == "1.2.0"
+    assert result.returncode == 0 and result.stdout.strip() == "2.0.0"
 
 
 def test_cli_edit_from_body_file_preserves_exact_text(tmp_path: Path):

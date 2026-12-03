@@ -42,6 +42,7 @@ from nodepad import CreateNoteRequest, NodePadRepository
 from nodepad.desktop_design import apply_desktop_theme
 from nodepad.gui import CaptureDialog, MainWindow
 from nodepad.models import GitHubDestination
+from nodepad.promotion import PromotionService
 from nodepad.qt_dialogs import SettingsDialog
 
 
@@ -111,6 +112,42 @@ def trash_workflow_text(
     )
 
 
+def stage_publication_example(window: MainWindow, target: Path) -> None:
+    """Preview an actual Git diff using a local destination repository."""
+
+    def git(*arguments: str) -> None:
+        subprocess.run(["git", *arguments], cwd=target, capture_output=True, check=True)
+
+    target.mkdir()
+    git("init", "-b", "main")
+    (target / "README.md").write_text(
+        "# Course notes\n\nReference material for the study group.\n",
+        encoding="utf-8",
+    )
+    git("add", "README.md")
+    git(
+        "-c", "user.name=NodePad Demo", "-c", "user.email=demo@example.invalid",
+        "-c", "commit.gpgsign=false", "commit", "-m", "Add course README",
+    )
+
+    def run(arguments: list[str], **kwargs) -> subprocess.CompletedProcess[str]:
+        if arguments[:4] == ["gh", "repo", "clone", "octocat/course-notes"]:
+            _, _, _, _, checkout, _, *clone_options = arguments
+            arguments = ["git", "clone", *clone_options, target.as_uri(), checkout]
+        return subprocess.run(arguments, **kwargs)
+
+    service = PromotionService(window.application, runner=run)
+    panel = window.promotion_panel
+    paths = {"ideas/backyard-project.md", "research/local-first-knowledge.md"}
+    for row in range(panel.note_selector.count()):
+        item = panel.note_selector.item(row)
+        checked = item.data(QtCore.Qt.UserRole) in paths
+        item.setCheckState(QtCore.Qt.Checked if checked else QtCore.Qt.Unchecked)
+    plan = service.prepare(panel.selected_paths(), "course-docs")
+    diff = service.preview(plan.id)
+    panel.show_prepared(service.read(plan.id), diff)
+
+
 def main() -> int:
     output = ROOT / "docs" / "images"
     output.mkdir(parents=True, exist_ok=True)
@@ -131,10 +168,15 @@ def main() -> int:
         )
 
         window = MainWindow(repo)
+        window.activate_view("all")
+        window.resize(1440, 900)
+        window.show()
+        app.processEvents()
         window.notes_tree.setCurrentItem(window.notes_tree.topLevelItem(0).child(0))
-        window.note_tabs.setCurrentIndex(1)
+        app.processEvents()
+        window.preview_action.trigger()
         window.statusBar().showMessage("3 notes • demo-nodepad")
-        save(window, output / "gui-overview.png", app, size=(1440, 900))
+        save(window, output / "gui-overview.png", app)
 
         compact_window = MainWindow(repo)
         compact_window.notes_tree.setCurrentItem(
@@ -153,10 +195,14 @@ def main() -> int:
                 "octocat/course-notes",
                 "docs/notes",
                 "main",
+                catalog_path="README.md",
+                catalog_create=True,
+                catalog_preserve_categories=True,
             )
         )
         github_window = MainWindow(repo)
         github_window.activate_view("promotions")
+        stage_publication_example(github_window, Path(raw) / "course-notes")
         save(github_window, output / "gui-github.png", app, size=(1440, 900))
 
         repo.projection_manager.config.set("appearance.theme", "dark")
@@ -165,6 +211,10 @@ def main() -> int:
         save(dark_window, output / "gui-dark.png", app, size=(1440, 900))
 
         settings = SettingsDialog(repo.projection_manager.config)
+        settings.tabs.setCurrentIndex(
+            next(index for index in range(settings.tabs.count())
+                 if settings.tabs.tabText(index) == "Workspace")
+        )
         save(settings, output / "gui-settings.png", app, size=(900, 700))
 
         repo.projection_manager.config.set("appearance.theme", "light")
@@ -195,14 +245,14 @@ def main() -> int:
             return result.stdout
 
         interactive_input = "4\nCapture latency\ny\nFast capture keeps ideas alive.\n::end\n"
-        interactive_output = cli("add", input_text=interactive_input)
+        created = cli("add", input_text=interactive_input).strip().splitlines()[-1]
         capture_text = (
             "$ nodepad add\n\nWhat are you adding?\n"
             "  1. Class note\n  2. Architecture/design\n  3. Research\n"
             "  4. Idea\n  5. Misc\n  6. Custom folder\n> 4\n"
-            "Title: Capture latency\nAdd the note text now? [y/N]: y\n"
-            "Paste note text below.\nEnter a line containing only ::end when finished.\n\n"
-            "Fast capture keeps ideas alive.\n::end\n" + interactive_output
+            "Title: Capture latency\nAdd the text now? [y/N]: y\n"
+            "Paste text below.\nEnter a line containing only ::end when finished.\n\n"
+            "Fast capture keeps ideas alive.\n::end\n\n" + created
         )
         save(TerminalShot("Interactive capture | demo-nodepad", capture_text), output / "cli-capture.png", app)
 

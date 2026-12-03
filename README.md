@@ -14,7 +14,9 @@ stay local and the destination branch is not changed by publication.
 Use the desktop app, local browser interface, or command line. Your notes are ordinary
 Markdown and plain-text files that remain readable without NodePad.
 
-![NodePad desktop workbench showing a searchable collection and Markdown preview](docs/images/gui-overview.png)
+![NodePad demo showing a note capture, the reviewed README and note changes, and the resulting GitHub draft pull request](docs/images/nodepad-demo.gif)
+
+[See the demo pull request on GitHub](https://github.com/jguida941/nodepad-demo-documents/pull/1)
 
 ## How it works
 

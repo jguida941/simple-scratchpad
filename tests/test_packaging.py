@@ -20,7 +20,7 @@ def test_project_metadata_and_optional_dependency_boundary():
 
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     assert project["name"] == "nodepad"
-    assert project["version"] == "1.2.0"
+    assert project["version"] == "2.0.0"
     assert project["requires-python"] == ">=3.10,<3.15"
     assert project["dependencies"] == []
     assert "PySide6" not in " ".join(project["dependencies"])
@@ -77,4 +77,5 @@ def test_built_wheel_contains_only_application_and_entrypoint_metadata(tmp_path)
         assert any(name.endswith("/run.py") for name in names)
         assert any(name.endswith("/scripts/capture.py") for name in names)
         assert sum(name.endswith(".png") and "/docs/images/" in name for name in names) == 9
+        assert any(name.endswith("/docs/images/nodepad-demo.gif") for name in names)
         assert not any("/.nodepad/" in name or "/classes/" in name for name in names)

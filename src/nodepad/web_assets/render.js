@@ -329,12 +329,16 @@ export class WorkbenchRenderer {
 
     promotion(destinations, artifacts, selectedPaths) {
         const select = element('promotionDestination');
+        const selected = select.value;
         this.options(
             select,
             destinations,
             (destination) => destination.name,
             (destination) => destination.name,
         );
+        if (destinations.some((destination) => destination.name === selected)) {
+            select.value = selected;
+        }
 
         this.promotionDestination(destinations, select.value);
         const list = element('promotionNoteList');

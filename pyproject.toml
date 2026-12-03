@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nodepad"
-version = "1.2.0"
+version = "2.0.0"
 description = "A local-first document hub for notes, tasks, research, and reviewed publishing to GitHub repositories"
 readme = "README.md"
 requires-python = ">=3.10,<3.15"
